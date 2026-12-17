@@ -1,0 +1,3006 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Social Battery · 공공데이터 기반 개인 맞춤형 여가 활동 플래너</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F8F9FA;
+      color: #1A1D1F;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    input[type="range"].battery-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 9999px;
+      background: #E5E7EB;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].battery-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #1B3B2B;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].battery-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    .battery-fill {
+      transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.28s ease;
+    }
+    .bar-fill {
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .fade-in {
+      animation: fadeInUp 0.32s ease-out forwards;
+    }
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-200/80">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#1B3B2B] flex items-center justify-center text-white shrink-0 shadow-xs">
+          <i data-lucide="battery-charging" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-base sm:text-lg tracking-tight text-gray-900">Social Battery</span>
+            <span class="hidden sm:inline-block text-xs text-gray-400 font-medium">서울시 공공데이터 × Gemini AI</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- View Switcher Tabs -->
+      <nav class="flex items-center bg-gray-100 p-1 rounded-xl shrink-0" aria-label="메인 탐색 메뉴">
+        <button
+          id="tab-planner"
+          type="button"
+          onclick="switchMainTab('planner')"
+          class="px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-gray-900 shadow-2xs"
+        >
+          AI 여가 플래너
+        </button>
+        <button
+          id="tab-explorer"
+          type="button"
+          onclick="switchMainTab('explorer')"
+          class="px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-gray-600 hover:text-gray-900"
+        >
+          25개 자치구 데이터
+        </button>
+        <button
+          id="tab-architecture"
+          type="button"
+          onclick="switchMainTab('architecture')"
+          class="px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-gray-600 hover:text-gray-900"
+        >
+          프로젝트 구조
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: AI 여가 플래너 (Interactive Planner & Recommendation View)     -->
+    <!-- ===================================================================== -->
+    <section id="view-planner" class="space-y-5 fade-in">
+
+      <!-- Gemini AI Connection & Status Bar (Matching Reference Screenshot) -->
+      <div class="bg-white border border-gray-200/90 rounded-2xl p-3.5 sm:px-5 sm:py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#EBF5EE] text-[#15803D]">
+            <span id="api-status-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+            <span id="api-status-text">Vercel 서버 프록시 연동 준비됨</span>
+          </span>
+          <span id="api-key-chip" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-gray-100 text-gray-500">
+            /api/gemini (보안)
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 self-end md:self-auto">
+          <button
+            type="button"
+            onclick="quickHeaderConnectionTest()"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#F3FAF5] hover:bg-[#E4F4E9] text-[#15803D] border border-emerald-200/80 transition-colors flex items-center gap-1.5"
+          >
+            <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+            <span id="header-test-label">API 연결 테스트</span>
+          </button>
+          <button
+            type="button"
+            onclick="toggleReasoningDrawer()"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 transition-colors flex items-center gap-1.5"
+          >
+            <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+            <span>추론 근거 보기</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Reasoning Drawer -->
+      <div id="reasoning-drawer" class="hidden bg-white border border-gray-200 rounded-2xl p-4 sm:p-5 space-y-3 shadow-2xs">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs sm:text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+            <i data-lucide="git-branch" class="w-4 h-4 text-[#1B3B2B]"></i>
+            2단계 추천 알고리즘 및 AI 판단 근거 로그
+          </h3>
+          <button type="button" onclick="toggleReasoningDrawer()" class="text-xs text-gray-400 hover:text-gray-700">닫기</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="bg-[#F5F7F5] rounded-xl p-3 space-y-1.5 border border-gray-200/70">
+            <p class="text-[11px] font-bold text-[#1B3B2B]">1·2단계 · 백분위 구간 필터링 및 활동 비중 정렬 로그</p>
+            <p id="quant-log" class="text-[11px] text-gray-600 leading-relaxed">
+              면적당 유동인구 지표 백분위를 기준으로 1차 필터링 후 선호 활동 소비 비중(%)순으로 정렬합니다.
+            </p>
+          </div>
+          <div class="bg-[#F5F7F5] rounded-xl p-3 space-y-1.5 border border-gray-200/70">
+            <p class="text-[11px] font-bold text-[#1B3B2B]">3단계 · Gemini 3.5 Flash-Lite 분석 리포트 생성 로그</p>
+            <p id="ai-log" class="text-[11px] text-gray-600 leading-relaxed">
+              TOP 3 후보 자치구의 활동 소비 비중(%) 및 타 지역 대비 특성을 바탕으로 여가 계획을 생성합니다.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vertical Centered Column Stack -->
+      <div class="flex flex-col space-y-5">
+
+        <!-- Social Battery Interactive Gauge Card (Light Card Style Matching Screenshot) -->
+        <div class="bg-white border border-gray-200/90 rounded-3xl p-6 sm:p-8 shadow-2xs">
+          <div class="flex items-start justify-between gap-3 mb-5">
+            <div>
+              <p class="text-[11px] font-extrabold tracking-widest uppercase text-gray-400">TODAY'S SOCIAL BATTERY</p>
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-gray-900 mt-1">
+                오늘 나의 외출 에너지는 몇 %인가요?
+              </h1>
+            </div>
+            <span id="cluster-badge" class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#EFF6FF] text-[#2563EB] shrink-0">
+              <span class="w-2 h-2 rounded-full bg-[#2563EB]"></span>
+              균형형 · BALANCE
+            </span>
+          </div>
+
+          <!-- Battery Graphic -->
+          <div class="flex flex-col items-center my-5">
+            <div class="flex items-center gap-1.5">
+              <div class="w-48 sm:w-56 h-20 rounded-2xl border-[3.5px] border-gray-900 p-1.5 flex items-center bg-white shadow-inner">
+                <div id="battery-bar-fill" class="battery-fill h-full rounded-xl bg-[#4A78E8]" style="width: 40%;"></div>
+              </div>
+              <div class="w-2.5 h-8 rounded-r-md bg-gray-900"></div>
+            </div>
+            <div class="mt-4 text-center">
+              <span id="battery-value-text" class="text-4xl font-extrabold tracking-tight text-gray-900">40%</span>
+              <p id="battery-desc-text" class="text-xs sm:text-sm text-gray-500 mt-1.5">
+                적당한 활기와 여유가 균형을 이루는 상태예요 (백분위 34~67% 균형형 상권 매칭)
+              </p>
+            </div>
+          </div>
+
+          <!-- Slider -->
+          <div class="space-y-2 mt-5">
+            <input
+              id="battery-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value="40"
+              class="battery-slider"
+              oninput="handleBatteryChange(this.value)"
+            />
+            <div class="flex justify-between text-[11px] font-medium text-gray-400">
+              <span>0% · 혼자만의 조용한 휴식</span>
+              <span>50% · 적당한 균형</span>
+              <span>100% · 활기찬 에너지</span>
+            </div>
+          </div>
+        </div>
+          <!-- Condition Selection Card (Classic 3-column pill activity & 2-column time/duration) -->
+          <div class="bg-white border border-gray-200/90 rounded-2xl p-5 sm:p-6 space-y-5 shadow-2xs">
+            <!-- 1. Preferred Activity (6 Categories matching CSV & Chart) -->
+            <div>
+              <div class="flex items-center justify-between mb-2.5">
+                <label class="text-xs sm:text-sm font-bold text-gray-900">오늘 하고 싶은 활동</label>
+                <span class="text-[11px] text-gray-400">2차 정렬 기준 (6개 활동 소비 비중)</span>
+              </div>
+              <div id="activity-options" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- 2 & 3. Time Slot & Available Duration -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs sm:text-sm font-bold text-gray-900 mb-2">외출 희망 시간대</label>
+                <div id="timeslot-options" class="grid grid-cols-5 gap-1">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs sm:text-sm font-bold text-gray-900 mb-2">외출 가능 시간</label>
+                <div id="duration-options" class="grid grid-cols-3 gap-1.5">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Custom Memo to AI -->
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <label for="user-memo-input" class="text-xs sm:text-sm font-bold text-gray-900 flex items-center gap-1.5">
+                  <i data-lucide="message-square-plus" class="w-4 h-4 text-[#1B3B2B]"></i>
+                  <span>AI에게 전할 한마디 <span class="font-normal text-gray-400">(선택 입력)</span></span>
+                </label>
+                <div id="memo-preset-chips" class="flex flex-wrap gap-1.5">
+                  <!-- Populated dynamically per selected activity -->
+                </div>
+              </div>
+              <textarea
+                id="user-memo-input"
+                rows="2"
+                oninput="state.userMemo = this.value"
+                placeholder="예: 조용한 독립서점 위주, 비 오는 날 실내 위주, 혼밥하기 좋은 곳..."
+                class="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-xs text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-[#1B3B2B] transition-colors resize-none"
+              ></textarea>
+            </div>
+
+            <!-- Submit Button -->
+            <button
+              id="recommend-btn"
+              type="button"
+              onclick="runRecommendation(true)"
+              class="w-full py-3.5 px-5 rounded-2xl bg-[#1B3B2B] hover:bg-[#142D20] active:scale-[0.99] text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2"
+            >
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span id="recommend-btn-text">나에게 맞는 동네 발견하기</span>
+            </button>
+          </div>
+
+          <!-- Top 3 Candidate Switcher Cards (Classic 3-Card Design) -->
+          <div class="bg-white border border-gray-200/90 rounded-3xl p-4 sm:p-5 space-y-3.5 shadow-2xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-bold text-gray-800 flex items-center gap-1.5">
+                <i data-lucide="award" class="w-4 h-4 text-[#1B3B2B]"></i>
+                데이터 스코어링 추천 Top 3 자치구 (클릭하여 전환)
+              </span>
+              <span id="top3-engine-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#EBF3EE] text-[#1B3B2B]">
+                Gemini 3.5 Flash-Lite 실시간 추론
+              </span>
+            </div>
+            <div id="top3-switcher" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Main Result Card -->
+          <div id="result-card" class="bg-white border border-gray-200/90 rounded-2xl overflow-hidden shadow-2xs">
+            <!-- Hero Visual Header -->
+            <div id="result-hero" class="relative h-48 sm:h-56 bg-gradient-to-br from-[#1B3B2B] via-[#28523D] to-[#4A7C59] p-5 sm:p-7 flex flex-col justify-between text-white">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold tracking-widest uppercase text-emerald-200">YOUR ENERGY, YOUR PLACE</span>
+                <span id="ai-source-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/15 backdrop-blur-xs text-white">
+                  <i data-lucide="sparkles" class="w-3 h-3"></i>
+                  <span>공공데이터 + Gemini AI 분석</span>
+                </span>
+              </div>
+
+              <div>
+                <p id="rec-cluster-en" class="text-xs font-bold tracking-wider text-emerald-200 uppercase mb-1">
+                  BALANCE · 균형형 (백분위 34~67%)
+                </p>
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 id="rec-district-name" class="text-2xl sm:text-3xl font-extrabold tracking-tight">마포구</h2>
+                  <span id="rec-theme-title" class="text-xs sm:text-sm font-semibold px-3 py-1 rounded-full bg-white text-[#1B3B2B]">
+                    일상 속 여유를 채우는 균형 데이
+                  </span>
+                </div>
+                <div id="rec-hashtags" class="flex flex-wrap gap-1.5 mt-2.5">
+                  <!-- Hashtags -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Result Details Body -->
+            <div class="p-5 sm:p-6 space-y-6">
+
+              <!-- Key Summary Metrics (3 Cards) -->
+              <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+                <div class="bg-[#F8F9FA] border border-gray-200/70 rounded-xl p-3 sm:p-3.5">
+                  <p class="text-[11px] text-gray-500 font-medium">혼잡 참고 수준</p>
+                  <p id="rec-crowd-level" class="text-sm sm:text-base font-extrabold text-gray-900 mt-0.5">보통 (균형형)</p>
+                  <p id="rec-density-sub" class="text-[10px] text-gray-400 mt-0.5">면적당 지표 하위 52%</p>
+                </div>
+                <div class="bg-[#F8F9FA] border border-gray-200/70 rounded-xl p-3 sm:p-3.5">
+                  <p class="text-[11px] text-gray-500 font-medium">추천 방문 시간대</p>
+                  <p id="rec-best-time" class="text-sm sm:text-base font-extrabold text-gray-900 mt-0.5">17~21시</p>
+                  <p id="rec-duration-sub" class="text-[10px] text-gray-400 mt-0.5">예상 체류 3시간</p>
+                </div>
+                <div class="bg-[#F8F9FA] border border-gray-200/70 rounded-xl p-3 sm:p-3.5">
+                  <p class="text-[11px] text-gray-500 font-medium">2030 청년 유동 비율</p>
+                  <p id="rec-youth-ratio" class="text-sm sm:text-base font-extrabold text-[#1B3B2B] mt-0.5">42.8%</p>
+                  <p id="rec-total-pop" class="text-[10px] text-gray-400 mt-0.5">분기 집계 6,602만</p>
+                </div>
+              </div>
+
+              <!-- AI Analysis & Neighborhood Atmosphere Report -->
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-xs sm:text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+                    <i data-lucide="file-text" class="w-4 h-4 text-[#1B3B2B]"></i>
+                    왜 이 지역을 추천했나요? · 상권 전체 분위기 리포트
+                  </h3>
+                </div>
+                <div id="rec-reason-box" class="bg-[#F5F8F6] border border-[#DCE7E0] rounded-xl p-4 text-xs sm:text-[13px] text-gray-700 leading-relaxed space-y-2.5">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+
+              <!-- Section A: Public Data Sub-Commercial Areas -->
+              <div class="space-y-3 pt-2 border-t border-gray-100">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h4 class="text-xs sm:text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+                      <i data-lucide="map-pin" class="w-4 h-4 text-[#1B3B2B]"></i>
+                      방문할 만한 실제 세부 상권 3곳
+                    </h4>
+                    <p class="text-[11px] text-gray-500 mt-0.5">서울시 상권분석서비스 데이터 기반 해당 자치구 주요 세부 상권</p>
+                  </div>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-gray-100 text-gray-600">공공데이터 상권</span>
+                </div>
+                <div id="rec-subdistricts-list" class="space-y-2">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+
+              <!-- Section B: Activity-Matched Real Famous Venues -->
+              <div class="space-y-3 pt-2 border-t border-gray-100">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h4 class="text-xs sm:text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+                      <i data-lucide="compass" class="w-4 h-4 text-[#1B3B2B]"></i>
+                      오늘의 활동 맞춤 유명 장소 3곳
+                    </h4>
+                    <p class="text-[11px] text-gray-500 mt-0.5">
+                      선택한 활동(<span id="spot-activity-label" class="font-bold text-[#1B3B2B]">카페·디저트</span>)과 상권 분위기에 어울리는 실제 유명 장소·업체 추천
+                    </p>
+                  </div>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#EBF3EE] text-[#1B3B2B]">
+                    단일 상호명 · 지도 검색 연동
+                  </span>
+                </div>
+
+                <div id="rec-spots-list" class="space-y-3">
+                  <!-- Populated by JS -->
+                </div>
+
+                <p class="text-[11px] text-gray-400 pt-1">
+                  ※ 세부 상권 지표는 서울시 공공데이터 집계 기준이며, 추천 장소는 지도 검색이 가능한 실제 명소·업체입니다. 방문 전 운영시간을 확인해 주세요.
+                </p>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Public Data Analytics Card -->
+          <div class="bg-white border border-gray-200/90 rounded-2xl p-5 sm:p-6 space-y-5 shadow-2xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 id="analysis-card-title" class="text-sm sm:text-base font-extrabold text-gray-900">마포구 데이터 분석 결과</h3>
+                <p class="text-[11px] text-gray-500 mt-0.5">서울시 상권분석서비스 정제 데이터(1,580개 상권 집계)</p>
+              </div>
+              <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-gray-100 text-gray-700">
+                상권 수 <strong id="analysis-market-count">74</strong>개
+              </span>
+            </div>
+
+            <!-- 2-Column Highlight Stats -->
+            <div class="grid grid-cols-2 gap-3 bg-[#F8F9FA] rounded-xl p-4 border border-gray-200/70">
+              <div>
+                <p class="text-[11px] text-gray-500">면적당 유동인구 지표 순위</p>
+                <p id="analysis-percentile-text" class="text-lg sm:text-xl font-extrabold text-gray-900 mt-0.5">하위 52%</p>
+                <p id="analysis-density-val" class="text-[11px] text-gray-500 mt-0.5">면적당 지표 7.82</p>
+              </div>
+              <div>
+                <p class="text-[11px] text-gray-500">백분위 기반 상권 유형</p>
+                <p id="analysis-cluster-text" class="text-lg sm:text-xl font-extrabold text-[#1B3B2B] mt-0.5">균형형</p>
+                <p id="analysis-lowest-slot" class="text-[11px] text-gray-500 mt-0.5">낮은 시간대: 밤 (21~24시)</p>
+              </div>
+            </div>
+
+            <!-- 6-Category Consumption Share Horizontal Bar Chart -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-bold text-gray-800">업종별 추정매출 건수 비중 (6개 활동 기준)</p>
+                <span class="text-[11px] text-gray-400">리포트 수치와 동일 기준</span>
+              </div>
+              <div id="analysis-industry-bars" class="space-y-2.5">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- Hourly Normalized Floating Population Mini Bar Chart -->
+            <div class="space-y-2.5 pt-3 border-t border-gray-100">
+              <div class="flex flex-wrap items-center justify-between gap-1">
+                <p class="text-xs font-bold text-gray-800">시간대별 시간당 평균 유동인구 지표 (만/시간)</p>
+                <span class="text-[10px] text-gray-400">구간 길이 보정 (오전 5h · 점심 3h · 오후 3h · 저녁 4h · 밤 3h)</span>
+              </div>
+              <div id="analysis-time-bars" class="grid grid-cols-5 gap-2 pt-2">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: 25개 자치구 데이터 탐색기 (25 Districts Explorer)               -->
+    <!-- ===================================================================== -->
+    <section id="view-explorer" class="hidden space-y-5 fade-in">
+      <!-- Explorer Top Control Card (Classic Layout) -->
+      <div class="bg-white border border-gray-200/90 rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xs">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-gray-900">서울시 25개 자치구 상권 유동인구 탐색기</h2>
+            <p class="text-xs text-gray-500 mt-1">
+              서울시 상권분석서비스(길단위인구·영역·추정매출) 통합 데이터 · 백분위 구간 및 6개 활동 소비 비중 기준
+            </p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#F3F6F4] text-[#1B3B2B] border border-[#DCE7E0] self-start md:self-auto">
+            <i data-lucide="database" class="w-3.5 h-3.5"></i>
+            총 25개 자치구 · 1,580개 상권 (에창 전처리.csv)
+          </span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+          <!-- Filter Pills -->
+          <div id="explorer-filters" class="flex flex-wrap gap-2">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- Sort Dropdown -->
+          <div class="flex items-center gap-2">
+            <label for="explorer-sort" class="text-xs font-semibold text-gray-500 shrink-0">정렬:</label>
+            <select
+              id="explorer-sort"
+              onchange="renderExplorer()"
+              class="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-800 focus:outline-none focus:border-[#1B3B2B]"
+            >
+              <optgroup label="유동인구 · 밀도 지표">
+                <option value="percentile_asc">유동인구 밀도 백분위순 (낮은순)</option>
+                <option value="percentile_desc">유동인구 밀도 백분위순 (높은순)</option>
+                <option value="density_asc">면적당 유동인구 지표순 (낮은순)</option>
+                <option value="totalPop_desc">분기 유동인구 집계순 (높은순)</option>
+                <option value="youth_desc">2030 청년 비율순 (높은순)</option>
+              </optgroup>
+              <optgroup label="6개 활동별 소비 비중순">
+                <option value="act_카페디저트">카페 디저트 소비 비중 높은순</option>
+                <option value="act_독서">독서 소비 비중 높은순</option>
+                <option value="act_쇼핑">쇼핑 소비 비중 높은순</option>
+                <option value="act_외식">외식 소비 비중 높은순</option>
+                <option value="act_오락여가">오락 여가 소비 비중 높은순</option>
+                <option value="act_뷰티">뷰티 소비 비중 높은순</option>
+              </optgroup>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Classic Expandable District Detail Panel (Shown when a district card is clicked) -->
+      <div id="explorer-detail-panel" class="hidden bg-white border-2 border-[#1B3B2B] rounded-3xl p-5 sm:p-6 space-y-5 shadow-sm fade-in">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- 25 Districts Grid (Classic Clean Cards) -->
+      <div id="explorer-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 3: 프로젝트 구조 및 기획안 (Project Architecture & Proposal)       -->
+    <!-- ===================================================================== -->
+    <section id="view-architecture" class="hidden space-y-6 fade-in">
+      <div class="bg-white border border-gray-200/90 rounded-2xl p-5 sm:p-7 space-y-6 shadow-2xs">
+        <div>
+          <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#EBF3EE] text-[#1B3B2B] mb-2">
+            AI와 창의적 문제해결 프로젝트 기획안
+          </span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-gray-900">전체 프로젝트 구조 한눈에 보기</h2>
+          <p class="text-xs sm:text-sm text-gray-500 mt-1">
+            공공데이터 기반 개인 맞춤형 여가 활동 플래너 — 오늘 나의 에너지에 맞는 외출을 계획하다.
+          </p>
+        </div>
+
+        <!-- Visual Flowchart Matching Wireframe -->
+        <div class="max-w-2xl mx-auto space-y-3">
+          <div class="bg-[#F8F9FA] border border-gray-200 rounded-2xl p-4 text-center">
+            <p class="text-xs font-extrabold tracking-wider text-gray-900 uppercase">PROBLEM</p>
+            <p class="text-xs sm:text-sm text-gray-600 mt-1">개인의 컨디션과 실제 외출 환경 사이의 불일치로 인한 여가 피로도</p>
+          </div>
+
+          <div class="text-center text-gray-400 text-sm">↓</div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-white border border-gray-200 rounded-2xl p-4">
+              <div class="flex items-center gap-2 text-gray-900 font-bold text-xs sm:text-sm">
+                <i data-lucide="users" class="w-4 h-4 text-[#1B3B2B]"></i>
+                <span>유동인구 데이터 (OA-15568)</span>
+              </div>
+              <p class="text-xs text-gray-500 mt-1">자치구·상권별 시간대(06~24시)·연령대 유동인구 및 면적당 지표 산출</p>
+            </div>
+            <div class="bg-white border border-gray-200 rounded-2xl p-4">
+              <div class="flex items-center gap-2 text-gray-900 font-bold text-xs sm:text-sm">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 text-[#1B3B2B]"></i>
+                <span>추정매출 데이터 (OA-15572)</span>
+              </div>
+              <p class="text-xs text-gray-500 mt-1.5">6개 여가 활동(카페 디저트, 독서, 쇼핑, 외식, 오락 여가, 뷰티) 소비 비중 분석</p>
+            </div>
+          </div>
+
+          <div class="text-center text-gray-400 text-sm">↓</div>
+
+          <div class="bg-white border border-gray-200 rounded-2xl p-4 text-center space-y-3">
+            <div>
+              <p class="text-xs font-extrabold tracking-wider text-gray-900 uppercase">2-STEP RECOMMENDATION &amp; GENERATIVE AI</p>
+              <p class="text-xs text-gray-500 mt-1">1차 백분위 구간 필터링 → 2차 선호 활동 소비 비중순 정렬 → 3차 Gemini AI 리포트 생성</p>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5 pt-1">
+              <div class="border border-gray-200 rounded-xl p-2.5 bg-[#F8F9FA]">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-blue-500 mb-1"></span>
+                <p class="text-xs font-extrabold text-gray-900">여유형</p>
+                <p class="text-[10px] text-gray-500">백분위 1~33% (8개구)</p>
+              </div>
+              <div class="border border-gray-200 rounded-xl p-2.5 bg-[#F8F9FA]">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 mb-1"></span>
+                <p class="text-xs font-extrabold text-gray-900">균형형</p>
+                <p class="text-[10px] text-gray-500">백분위 34~67% (8개구)</p>
+              </div>
+              <div class="border border-gray-200 rounded-xl p-2.5 bg-[#F8F9FA]">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 mb-1"></span>
+                <p class="text-xs font-extrabold text-gray-900">활기형</p>
+                <p class="text-[10px] text-gray-500">백분위 68~100% (9개구)</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-center text-gray-400 text-sm">↓</div>
+
+          <div class="bg-white border border-gray-200 rounded-2xl p-4 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+              <i data-lucide="battery-medium" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <p class="text-xs sm:text-sm font-extrabold text-gray-900">사용자 소셜 배터리 &amp; 활동 조건 입력</p>
+              <p class="text-xs text-gray-500">배터리(0~100%) · 선호 활동 6종 · 희망 시간대 · 외출 가능 시간</p>
+            </div>
+          </div>
+
+          <div class="text-center text-gray-400 text-sm">↓</div>
+
+          <div class="bg-[#1B3B2B] text-white rounded-2xl p-5 text-center space-y-4">
+            <div>
+              <p class="text-sm font-extrabold">Social Battery 개인 맞춤형 여가 활동 플래너</p>
+              <p class="text-xs text-emerald-200 mt-0.5">공공데이터 분석과 생성형 AI가 결합된 종합 외출 가이드</p>
+            </div>
+            <div class="grid grid-cols-3 gap-3 pt-1">
+              <div class="bg-white/10 rounded-xl p-3">
+                <i data-lucide="map-pin" class="w-4 h-4 mx-auto mb-1 text-emerald-200"></i>
+                <p class="text-xs font-bold">어디로?</p>
+                <p class="text-[11px] text-emerald-100/80">자치구·세부상권 추천</p>
+              </div>
+              <div class="bg-white/10 rounded-xl p-3">
+                <i data-lucide="clock" class="w-4 h-4 mx-auto mb-1 text-emerald-200"></i>
+                <p class="text-xs font-bold">언제?</p>
+                <p class="text-[11px] text-emerald-100/80">시간당 유동인구 분석</p>
+              </div>
+              <div class="bg-white/10 rounded-xl p-3">
+                <i data-lucide="coffee" class="w-4 h-4 mx-auto mb-1 text-emerald-200"></i>
+                <p class="text-xs font-bold">무엇을?</p>
+                <p class="text-[11px] text-emerald-100/80">실제 유명 장소 3곳</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Proposal Summary Table -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-gray-100">
+          <div class="bg-[#F8F9FA] rounded-xl p-4 space-y-2">
+            <h3 class="text-xs sm:text-sm font-extrabold text-gray-900">1. 알고리즘 설계 원칙</h3>
+            <ul class="text-xs text-gray-600 space-y-1.5 list-disc pl-4">
+              <li><strong>1차 필터링:</strong> 소셜 배터리(0~100%)를 면적당 유동인구 지표 백분위 3구간(여유형·균형형·활기형)에 매칭</li>
+              <li><strong>2차 정렬:</strong> 필터링된 자치구 내에서 사용자가 선택한 활동의 추정매출 건수 비중(%)이 높은 순으로 TOP 3 도출</li>
+              <li><strong>시간 구간 보정:</strong> 오전(5h), 점심(3h), 오후(3h), 저녁(4h), 밤(3h)의 길이 차이를 보정한 시간당 평균 유동인구 지표 활용</li>
+            </ul>
+          </div>
+          <div class="bg-[#F8F9FA] rounded-xl p-4 space-y-2">
+            <h3 class="text-xs sm:text-sm font-extrabold text-gray-900">2. 활용 공공데이터 출처</h3>
+            <ul class="text-xs text-gray-600 space-y-1.5">
+              <li>
+                • <a href="https://data.seoul.go.kr/dataList/OA-15568/S/1/datasetView.do" target="_blank" rel="noopener noreferrer" class="underline text-[#1B3B2B] font-semibold">서울시 상권분석서비스 – 길단위인구(상권) (OA-15568)</a>
+              </li>
+              <li>
+                • <a href="https://data.seoul.go.kr/dataList/OA-15572/S/1/datasetView.do" target="_blank" rel="noopener noreferrer" class="underline text-[#1B3B2B] font-semibold">서울시 상권분석서비스 – 추정매출(상권) (OA-15572)</a>
+              </li>
+              <li>
+                • <a href="https://data.seoul.go.kr/dataList/OA-15560/S/1/datasetView.do" target="_blank" rel="noopener noreferrer" class="underline text-[#1B3B2B] font-semibold">서울시 상권분석서비스 – 영역(상권) (OA-15560)</a>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Gemini API Key Configuration Modal -->
+  <div id="api-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-gray-900 flex items-center gap-2">
+          <i data-lucide="key-round" class="w-4 h-4 text-[#1B3B2B]"></i>
+          Gemini API 연결 설정
+        </h3>
+        <button type="button" onclick="closeApiModal()" class="text-gray-400 hover:text-gray-700 text-sm font-bold">✕</button>
+      </div>
+      <p class="text-xs text-gray-600 leading-relaxed">
+        현재 기본 키가 내장되어 있으며, 필요 시 새로운 Google AI Studio API 키를 입력해 교체할 수 있습니다. 호출 모델: <strong>gemini-3.5-flash-lite</strong>
+      </p>
+      <div class="space-y-2">
+        <label for="api-key-input" class="block text-xs font-bold text-gray-800">Gemini API Key</label>
+        <input
+          id="api-key-input"
+          type="password"
+          placeholder="AIzaSy... 또는 AQ...."
+          class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#1B3B2B]"
+        />
+      </div>
+      <div id="api-test-feedback" class="hidden text-xs rounded-xl p-3 bg-gray-50 border border-gray-200 text-gray-700"></div>
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+        <button
+          type="button"
+          onclick="resetDefaultApiKey()"
+          class="px-3 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100"
+        >
+          기본 키 복원
+        </button>
+        <button
+          type="button"
+          onclick="testGeminiConnection()"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#EBF3EE] text-[#1B3B2B] hover:bg-[#DCE9E1]"
+        >
+          연결 테스트
+        </button>
+        <button
+          type="button"
+          onclick="saveApiKey()"
+          class="px-4 py-2 rounded-xl text-xs font-bold bg-[#1B3B2B] text-white hover:bg-[#142D20]"
+        >
+          저장
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. SEOUL 25 DISTRICTS REFINED PUBLIC DATASET (1,580 Commercial Areas)
+    // =========================================================================
+    const SEOUL_DISTRICT_DATA = [
+      {
+        district: '금천구', type: '여유형', percentile: 4, density: 3.87, marketCount: 44,
+        totalPop: 23329026, youthRatio: 32.9,
+        timePop: { 오전: 4762088, 점심: 2659235, 오후: 2673827, 저녁: 3814219, 밤: 3075619 },
+        salesTx: { 카페: 3116923, 외식: 4848383, 쇼핑: 21265113, 문화: 260720, 뷰티: 233597 },
+        spots: [
+          { name: '독산동성당', dong: '독산4동', category: '골목상권', density: 8.81 },
+          { name: '금천해태공원', dong: '시흥1동', category: '골목상권', density: 8.77 },
+          { name: '가산디지털단지', dong: '가산동', category: '발달상권', density: 0.65 }
+        ]
+      },
+      {
+        district: '도봉구', type: '여유형', percentile: 8, density: 5.59, marketCount: 41,
+        totalPop: 25329831, youthRatio: 24.8,
+        timePop: { 오전: 5170838, 점심: 2986853, 오후: 3038447, 저녁: 4339040, 밤: 3298552 },
+        salesTx: { 카페: 1402614, 외식: 2468296, 쇼핑: 5877897, 문화: 492976, 뷰티: 139098 },
+        spots: [
+          { name: '신창초등학교', dong: '창3동', category: '골목상권', density: 9.19 },
+          { name: '쌍문시장', dong: '쌍문3동', category: '전통시장', density: 15.80 },
+          { name: '도봉산입구', dong: '도봉1동', category: '골목상권', density: 2.75 }
+        ]
+      },
+      {
+        district: '용산구', type: '여유형', percentile: 12, density: 5.83, marketCount: 54,
+        totalPop: 40439529, youthRatio: 39.2,
+        timePop: { 오전: 8228485, 점심: 5292585, 오후: 5350290, 저녁: 6943988, 밤: 4963767 },
+        salesTx: { 카페: 3160401, 외식: 6977796, 쇼핑: 9632201, 문화: 158335, 뷰티: 132353 },
+        spots: [
+          { name: '숙대입구', dong: '청파동', category: '골목상권', density: 14.38 },
+          { name: '이태원 관광특구', dong: '이태원1동', category: '관광특구', density: 5.66 },
+          { name: '해방촌예술마을', dong: '후암동', category: '골목상권', density: 13.83 }
+        ]
+      },
+      {
+        district: '송파구', type: '여유형', percentile: 16, density: 6.10, marketCount: 68,
+        totalPop: 68458321, youthRatio: 33.4,
+        timePop: { 오전: 13622573, 점심: 8306153, 오후: 8462550, 저녁: 12200204, 밤: 8848287 },
+        salesTx: { 카페: 7802952, 외식: 13591919, 쇼핑: 40070189, 문화: 988298, 뷰티: 574016 },
+        spots: [
+          { name: '잠실 관광특구', dong: '방이2동', category: '관광특구', density: 1.95 },
+          { name: '송리단길', dong: '송파1동', category: '골목상권', density: 12.04 },
+          { name: '잠실새내역', dong: '잠실본동', category: '발달상권', density: 10.93 }
+        ]
+      },
+      {
+        district: '서초구', type: '여유형', percentile: 20, density: 6.53, marketCount: 72,
+        totalPop: 59470977, youthRatio: 35.3,
+        timePop: { 오전: 12231602, 점심: 8874339, 오후: 8863311, 저녁: 10652123, 밤: 6605214 },
+        salesTx: { 카페: 8329857, 외식: 11753763, 쇼핑: 20773943, 문화: 999960, 뷰티: 501068 },
+        spots: [
+          { name: '교대역', dong: '서초1동', category: '발달상권', density: 10.31 },
+          { name: '양재역', dong: '도곡1동', category: '발달상권', density: 7.26 },
+          { name: '신사역', dong: '잠원동', category: '발달상권', density: 8.26 }
+        ]
+      },
+      {
+        district: '양천구', type: '여유형', percentile: 24, density: 6.72, marketCount: 54,
+        totalPop: 35451467, youthRatio: 25.6,
+        timePop: { 오전: 7211201, 점심: 4014966, 오후: 4029152, 저녁: 5860230, 밤: 4713138 },
+        salesTx: { 카페: 1858236, 외식: 3326589, 쇼핑: 7001950, 문화: 435413, 뷰티: 243994 },
+        spots: [
+          { name: '오목교역', dong: '목1동', category: '발달상권', density: 12.16 },
+          { name: '목동보건지소', dong: '목4동', category: '골목상권', density: 10.42 },
+          { name: '신정역 5번', dong: '신정4동', category: '골목상권', density: 12.22 }
+        ]
+      },
+      {
+        district: '구로구', type: '여유형', percentile: 28, density: 6.96, marketCount: 58,
+        totalPop: 45104849, youthRatio: 30.3,
+        timePop: { 오전: 9166594, 점심: 5397357, 오후: 5480646, 저녁: 7721155, 밤: 5855431 },
+        salesTx: { 카페: 2533597, 외식: 6088864, 쇼핑: 11251338, 문화: 470146, 뷰티: 229123 },
+        spots: [
+          { name: '구로보건소', dong: '구로5동', category: '골목상권', density: 9.57 },
+          { name: '남구로역 3번', dong: '구로2동', category: '골목상권', density: 9.87 },
+          { name: '세곡초등학교', dong: '고척2동', category: '골목상권', density: 10.59 }
+        ]
+      },
+      {
+        district: '강남구', type: '여유형', percentile: 32, density: 7.01, marketCount: 99,
+        totalPop: 88784715, youthRatio: 39.0,
+        timePop: { 오전: 18174661, 점심: 14609010, 오후: 14700404, 저녁: 16357799, 밤: 9092371 },
+        salesTx: { 카페: 14092324, 외식: 18726802, 쇼핑: 33737574, 문화: 949999, 뷰티: 992904 },
+        spots: [
+          { name: '역삼역', dong: '역삼1동', category: '발달상권', density: 8.28 },
+          { name: '신논현역', dong: '논현1동', category: '발달상권', density: 9.26 },
+          { name: '선릉역', dong: '대치4동', category: '발달상권', density: 14.41 }
+        ]
+      },
+      {
+        district: '은평구', type: '균형형', percentile: 36, density: 7.33, marketCount: 65,
+        totalPop: 46340600, youthRatio: 29.0,
+        timePop: { 오전: 9461423, 점심: 5115496, 오후: 5147647, 저녁: 7673222, 밤: 6262270 },
+        salesTx: { 카페: 1734886, 외식: 3669486, 쇼핑: 6368242, 문화: 285938, 뷰티: 235538 },
+        spots: [
+          { name: '응암역 3번', dong: '역촌동', category: '골목상권', density: 9.49 },
+          { name: '연신내역', dong: '불광1동', category: '발달상권', density: 15.42 },
+          { name: '시립서북병원', dong: '구산동', category: '골목상권', density: 9.97 }
+        ]
+      },
+      {
+        district: '종로구', type: '균형형', percentile: 40, density: 7.41, marketCount: 71,
+        totalPop: 59011459, youthRatio: 37.3,
+        timePop: { 오전: 11548032, 점심: 10017944, 오후: 10212761, 저녁: 11226171, 밤: 5977344 },
+        salesTx: { 카페: 8775091, 외식: 12664887, 쇼핑: 24276847, 문화: 583922, 뷰티: 104002 },
+        spots: [
+          { name: '종로·청계 관광특구', dong: '종로1·2·3·4가동', category: '관광특구', density: 12.69 },
+          { name: '대학로', dong: '혜화동', category: '발달상권', density: 13.99 },
+          { name: '이화달팽이길', dong: '이화동', category: '골목상권', density: 14.73 }
+        ]
+      },
+      {
+        district: '강서구', type: '균형형', percentile: 44, density: 7.64, marketCount: 67,
+        totalPop: 66371784, youthRatio: 32.3,
+        timePop: { 오전: 13689249, 점심: 7686629, 오후: 7663447, 저녁: 10843025, 밤: 8686078 },
+        salesTx: { 카페: 2601879, 외식: 4958052, 쇼핑: 11373089, 문화: 337388, 뷰티: 398258 },
+        spots: [
+          { name: '화곡역 4번', dong: '화곡본동', category: '골목상권', density: 11.21 },
+          { name: '까치산역 4번', dong: '화곡1동', category: '골목상권', density: 8.84 },
+          { name: '곰달래도서관', dong: '화곡2동', category: '골목상권', density: 26.03 }
+        ]
+      },
+      {
+        district: '중구', type: '균형형', percentile: 48, density: 7.65, marketCount: 65,
+        totalPop: 56677360, youthRatio: 37.8,
+        timePop: { 오전: 11740317, 점심: 10552942, 오후: 10463832, 저녁: 10464943, 밤: 5181374 },
+        salesTx: { 카페: 13652213, 외식: 15663674, 쇼핑: 37159723, 문화: 417894, 뷰티: 340523 },
+        spots: [
+          { name: '명동 남대문 북창동 다동 무교동 관광특구', dong: '소공동', category: '관광특구', density: 7.49 },
+          { name: '을지로3가역', dong: '을지로동', category: '발달상권', density: 8.64 },
+          { name: '동대문역사문화공원역', dong: '광희동', category: '발달상권', density: 9.69 }
+        ]
+      },
+      {
+        district: '영등포구', type: '균형형', percentile: 52, density: 7.82, marketCount: 92,
+        totalPop: 59541233, youthRatio: 36.1,
+        timePop: { 오전: 12204023, 점심: 7855094, 오후: 7984952, 저녁: 10647439, 밤: 7267348 },
+        salesTx: { 카페: 5600861, 외식: 9528070, 쇼핑: 19336304, 문화: 433223, 뷰티: 304307 },
+        spots: [
+          { name: '문래예술촌', dong: '문래동', category: '골목상권', density: 12.69 },
+          { name: '영등포역', dong: '영등포동', category: '발달상권', density: 10.33 },
+          { name: '영등포구청역', dong: '당산1동', category: '발달상권', density: 8.91 }
+        ]
+      },
+      {
+        district: '성동구', type: '균형형', percentile: 56, density: 8.22, marketCount: 53,
+        totalPop: 38807685, youthRatio: 40.0,
+        timePop: { 오전: 7995045, 점심: 5255179, 오후: 5351347, 저녁: 6785613, 밤: 4555886 },
+        salesTx: { 카페: 2097925, 외식: 4557559, 쇼핑: 8111741, 문화: 1025511, 뷰티: 170011 },
+        spots: [
+          { name: '뚝섬역', dong: '성수1가2동', category: '발달상권', density: 10.81 },
+          { name: '성수초등학교', dong: '성수2가3동', category: '골목상권', density: 6.51 },
+          { name: '왕십리역', dong: '행당1동', category: '발달상권', density: 17.87 }
+        ]
+      },
+      {
+        district: '동작구', type: '균형형', percentile: 60, density: 8.51, marketCount: 55,
+        totalPop: 42241109, youthRatio: 38.2,
+        timePop: { 오전: 8620484, 점심: 4901853, 오후: 4947704, 저녁: 7238221, 밤: 5549195 },
+        salesTx: { 카페: 3281490, 외식: 5173703, 쇼핑: 16466030, 문화: 496742, 뷰티: 218795 },
+        spots: [
+          { name: '총신대입구역', dong: '사당2동', category: '발달상권', density: 13.58 },
+          { name: '남성역 1번', dong: '사당4동', category: '골목상권', density: 11.64 },
+          { name: '노량진역 6번', dong: '노량진2동', category: '골목상권', density: 7.64 }
+        ]
+      },
+      {
+        district: '중랑구', type: '균형형', percentile: 64, density: 8.68, marketCount: 59,
+        totalPop: 52154520, youthRatio: 30.7,
+        timePop: { 오전: 10528669, 점심: 5742257, 오후: 5822487, 저녁: 8663876, 밤: 7042528 },
+        salesTx: { 카페: 1468205, 외식: 3875150, 쇼핑: 9014142, 문화: 583222, 뷰티: 247098 },
+        spots: [
+          { name: '면목역 2번', dong: '면목본동', category: '골목상권', density: 14.10 },
+          { name: '상봉역 4번', dong: '상봉2동', category: '골목상권', density: 12.32 },
+          { name: '면목2동체육관', dong: '면목2동', category: '골목상권', density: 8.46 }
+        ]
+      },
+      {
+        district: '마포구', type: '활기형', percentile: 68, density: 9.15, marketCount: 74,
+        totalPop: 66964709, youthRatio: 42.8,
+        timePop: { 오전: 12837415, 점심: 8670721, 오후: 9136192, 저녁: 12555920, 밤: 8433823 },
+        salesTx: { 카페: 7741128, 외식: 9949973, 쇼핑: 12619403, 문화: 418777, 뷰티: 381874 },
+        spots: [
+          { name: '연남동', dong: '연남동', category: '발달상권', density: 11.49 },
+          { name: '망리단길', dong: '망원1동', category: '골목상권', density: 15.02 },
+          { name: '홍대입구역', dong: '서교동', category: '발달상권', density: 8.95 }
+        ]
+      },
+      {
+        district: '광진구', type: '활기형', percentile: 72, density: 9.94, marketCount: 60,
+        totalPop: 55395745, youthRatio: 39.7,
+        timePop: { 오전: 11216398, 점심: 6171300, 오후: 6220663, 저녁: 9276887, 밤: 7460057 },
+        salesTx: { 카페: 3183481, 외식: 5245854, 쇼핑: 8630857, 문화: 685308, 뷰티: 281493 },
+        spots: [
+          { name: '건대입구역', dong: '화양동', category: '발달상권', density: 9.88 },
+          { name: '구의역 4번', dong: '자양1동', category: '골목상권', density: 14.53 },
+          { name: '군자역', dong: '군자동', category: '발달상권', density: 8.02 }
+        ]
+      },
+      {
+        district: '성북구', type: '활기형', percentile: 76, density: 10.14, marketCount: 73,
+        totalPop: 61343826, youthRatio: 36.6,
+        timePop: { 오전: 12416502, 점심: 7484691, 오후: 7593804, 저녁: 10727223, 밤: 7893896 },
+        salesTx: { 카페: 3212955, 외식: 4175535, 쇼핑: 5262489, 문화: 464662, 뷰티: 213049 },
+        spots: [
+          { name: '성신여대', dong: '동선동', category: '발달상권', density: 13.27 },
+          { name: '한성대입구역 3번', dong: '삼선동', category: '골목상권', density: 12.68 },
+          { name: '삼선동주민센터', dong: '안암동', category: '골목상권', density: 22.26 }
+        ]
+      },
+      {
+        district: '동대문구', type: '활기형', percentile: 80, density: 10.31, marketCount: 74,
+        totalPop: 61669205, youthRatio: 38.7,
+        timePop: { 오전: 12947349, 점심: 7850937, 오후: 7729710, 저녁: 10255214, 밤: 7639581 },
+        salesTx: { 카페: 2464331, 외식: 5151873, 쇼핑: 48399160, 문화: 338841, 뷰티: 228229 },
+        spots: [
+          { name: '외대앞역 1번', dong: '이문1동', category: '골목상권', density: 23.17 },
+          { name: '서울시립대', dong: '전농1동', category: '골목상권', density: 20.52 },
+          { name: '장안1동주민센터', dong: '장안1동', category: '골목상권', density: 10.32 }
+        ]
+      },
+      {
+        district: '강북구', type: '활기형', percentile: 84, density: 10.38, marketCount: 61,
+        totalPop: 49169114, youthRatio: 29.1,
+        timePop: { 오전: 10076533, 점심: 5704956, 오후: 5672366, 저녁: 8097745, 밤: 6462475 },
+        salesTx: { 카페: 1240188, 외식: 3133286, 쇼핑: 7618213, 문화: 541637, 뷰티: 148227 },
+        spots: [
+          { name: '수유역', dong: '수유3동', category: '발달상권', density: 14.38 },
+          { name: '미아역 8번', dong: '미아동', category: '골목상권', density: 15.94 },
+          { name: '수송초등학교', dong: '번1동', category: '골목상권', density: 10.84 }
+        ]
+      },
+      {
+        district: '노원구', type: '활기형', percentile: 88, density: 10.50, marketCount: 40,
+        totalPop: 32724329, youthRatio: 28.7,
+        timePop: { 오전: 6440858, 점심: 4078494, 오후: 4230351, 저녁: 6052855, 밤: 4174758 },
+        salesTx: { 카페: 2951440, 외식: 4292365, 쇼핑: 6990401, 문화: 563659, 뷰티: 235558 },
+        spots: [
+          { name: '노원역', dong: '상계2동', category: '발달상권', density: 18.32 },
+          { name: '공릉동 국수거리', dong: '공릉1동', category: '골목상권', density: 11.16 },
+          { name: '수락산역 4번', dong: '상계1동', category: '골목상권', density: 9.06 }
+        ]
+      },
+      {
+        district: '서대문구', type: '활기형', percentile: 92, density: 10.79, marketCount: 60,
+        totalPop: 47993612, youthRatio: 41.1,
+        timePop: { 오전: 9919111, 점심: 6306363, 오후: 6385530, 저녁: 8230303, 밤: 5867206 },
+        salesTx: { 카페: 2761654, 외식: 4466027, 쇼핑: 6848668, 문화: 840717, 뷰티: 155933 },
+        spots: [
+          { name: '신촌역', dong: '신촌동', category: '발달상권', density: 18.55 },
+          { name: '충정로역 7번', dong: '북아현동', category: '골목상권', density: 111.43 },
+          { name: '명지대학교', dong: '홍은2동', category: '골목상권', density: 10.46 }
+        ]
+      },
+      {
+        district: '강동구', type: '활기형', percentile: 96, density: 11.31, marketCount: 58,
+        totalPop: 65148756, youthRatio: 28.2,
+        timePop: { 오전: 13201558, 점심: 7471493, 오후: 7575344, 저녁: 10902236, 밤: 8611563 },
+        salesTx: { 카페: 3155793, 외식: 6156698, 쇼핑: 9520633, 문화: 425837, 뷰티: 314305 },
+        spots: [
+          { name: '길동역', dong: '길동', category: '발달상권', density: 18.17 },
+          { name: '강풀만화거리', dong: '성내2동', category: '골목상권', density: 11.61 },
+          { name: '암사역 2번', dong: '천호2동', category: '골목상권', density: 15.53 }
+        ]
+      },
+      {
+        district: '관악구', type: '활기형', percentile: 100, density: 12.40, marketCount: 71,
+        totalPop: 73966255, youthRatio: 47.5,
+        timePop: { 오전: 15245698, 점심: 8100149, 오후: 8061068, 저녁: 12201361, 밤: 10043319 },
+        salesTx: { 카페: 2324471, 외식: 5174330, 쇼핑: 10218841, 문화: 912279, 뷰티: 460868 },
+        spots: [
+          { name: '샤로수길', dong: '낙성대동', category: '골목상권', density: 12.02 },
+          { name: '신림역', dong: '신림동', category: '발달상권', density: 19.37 },
+          { name: '서울대입구역', dong: '청룡동', category: '발달상권', density: 15.33 }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. STATE & SERVERLESS PROXY CONFIG
+    // =========================================================================
+    const GEMINI_PROXY_ENDPOINT = '/api/gemini';
+
+    const state = {
+      battery: 40,
+      activity: '카페·디저트',
+      timeSlot: '저녁',
+      duration: '3시간',
+      userMemo: '',
+      candidates: [],
+      selectedIndex: 0,
+      aiResponse: null,
+      explorerFilter: '전체',
+      selectedExplorerDistrict: null
+    };
+
+    const ACTIVITIES = [
+      { id: '카페·디저트', label: '카페·디저트' },
+      { id: '독서', label: '독서' },
+      { id: '쇼핑', label: '쇼핑' },
+      { id: '외식', label: '외식' },
+      { id: '오락·여가', label: '오락·여가' },
+      { id: '뷰티', label: '뷰티' }
+    ];
+
+    const ACTIVITY_MEMO_PRESETS = {
+      '카페·디저트': {
+        placeholder: '예: 창가 자리가 있는 로스터리 카페, 디저트 맛집에서 여유롭게 쉬기...',
+        chips: [
+          { tag: '#로스터리카페', text: '스페셜티 커피가 있는 로스터리 카페 위주' },
+          { tag: '#디저트휴식', text: '베이커리와 디저트를 곁들이며 오래 머물기 좋은 곳' },
+          { tag: '#한옥카페', text: '고즈넉한 분위기의 한옥·정원 카페 선호' }
+        ]
+      },
+      '독서': {
+        placeholder: '예: 독립서점 탐방, 북카페나 도서관에서 차분히 책 읽기...',
+        chips: [
+          { tag: '#독립서점', text: '큐레이션이 돋보이는 동네 독립서점 위주' },
+          { tag: '#북카페·도서관', text: '차분하게 앉아 독서하기 좋은 서점·도서관' },
+          { tag: '#책방산책', text: '서점 들렀다가 산책하기 좋은 조용한 코스' }
+        ]
+      },
+      '쇼핑': {
+        placeholder: '예: 감성 소품숍 구경, 복합쇼핑몰 실내 쇼핑 위주...',
+        chips: [
+          { tag: '#소품·편집숍', text: '문구·디자인 소품 편집숍 위주로 가볍게 구경' },
+          { tag: '#복합쇼핑몰', text: '날씨 상관없이 쾌적하게 둘러보는 실내 쇼핑몰 위주' },
+          { tag: '#로컬상점가', text: '골목마다 개성 있는 상점과 쇼룸이 모인 거리' }
+        ]
+      },
+      '외식': {
+        placeholder: '예: 부담 없는 혼밥 맛집, 분위기 좋은 브런치·로컬 식당...',
+        chips: [
+          { tag: '#혼밥맛집', text: '혼자 방문해도 편안하게 식사할 수 있는 로컬 맛집' },
+          { tag: '#브런치다이닝', text: '여유로운 분위기의 브런치·가정식 다이닝' },
+          { tag: '#전통시장미식', text: '다양한 먹거리를 가볍게 즐길 수 있는 시장·골목 맛집' }
+        ]
+      },
+      '오락·여가': {
+        placeholder: '예: 전시·미술관 관람, 도심 공원 산책, 체험·오락 공간 탐방...',
+        chips: [
+          { tag: '#전시갤러리', text: '미술관이나 갤러리 전시를 차분히 관람하는 코스' },
+          { tag: '#도심산책', text: '공원이나 숲길을 걸으며 기분 전환할 수 있는 산책 코스' },
+          { tag: '#복합문화공간', text: '전시와 팝업·오락 콘텐츠를 함께 즐기는 코스' }
+        ]
+      },
+      '뷰티': {
+        placeholder: '예: 퍼스널 컬러·헤어·스킨케어 플래그십, 프라이빗 뷰티 케어...',
+        chips: [
+          { tag: '#뷰티플래그십', text: '다양한 뷰티 제품을 자유롭게 체험할 수 있는 브랜드 공간' },
+          { tag: '#헤어·스파케어', text: '차분한 분위기에서 헤어·두피·스파 케어를 받는 코스' },
+          { tag: '#프라이빗관리', text: '예약제로 조용하게 관리받기 좋은 뷰티 숍 위주' }
+        ]
+      }
+    };
+
+    const TIME_SLOT_META = {
+      '오전': { label: '오전 (06~11시)', range: '06:00~11:00', hours: 5 },
+      '점심': { label: '점심 (11~14시)', range: '11:00~14:00', hours: 3 },
+      '오후': { label: '오후 (14~17시)', range: '14:00~17:00', hours: 3 },
+      '저녁': { label: '저녁 (17~21시)', range: '17:00~21:00', hours: 4 },
+      '밤': { label: '밤 (21~24시)', range: '21:00~24:00', hours: 3 }
+    };
+
+    const ACTIVITY_TO_INDUSTRY = {
+      '카페·디저트': { key: '카페디저트', label: '카페·디저트', desc: '카페·디저트 소비 비중' },
+      '독서': { key: '독서', label: '독서', desc: '독서·서적·교양 소비 비중' },
+      '쇼핑': { key: '쇼핑', label: '쇼핑', desc: '쇼핑·유통 소비 비중' },
+      '외식': { key: '외식', label: '외식', desc: '외식·음식 소비 비중' },
+      '오락·여가': { key: '오락여가', label: '오락·여가', desc: '오락·여가·문화 소비 비중' },
+      '뷰티': { key: '뷰티', label: '뷰티', desc: '뷰티·케어 소비 비중' }
+    };
+
+    const CLUSTER_META = {
+      '여유형': {
+        en: 'RELAX · 여유형 (백분위 1~33%)',
+        crowdLabel: '낮음 (여유형)',
+        heroGradient: 'from-[#1D3557] via-[#2B4C7E] to-[#457B9D]',
+        pillBg: 'bg-blue-50 text-blue-700 border-blue-200',
+        dot: 'bg-blue-500'
+      },
+      '균형형': {
+        en: 'BALANCE · 균형형 (백분위 34~67%)',
+        crowdLabel: '보통 (균형형)',
+        heroGradient: 'from-[#1B3B2B] via-[#28523D] to-[#4A7C59]',
+        pillBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        dot: 'bg-emerald-500'
+      },
+      '활기형': {
+        en: 'ACTIVE · 활기형 (백분위 68~100%)',
+        crowdLabel: '높음 (활기형)',
+        heroGradient: 'from-[#7C2D12] via-[#9A3412] to-[#C2410C]',
+        pillBg: 'bg-amber-50 text-amber-700 border-amber-200',
+        dot: 'bg-amber-500'
+      }
+    };
+
+    // =========================================================================
+    // 3. DATA NORMALIZATION & 2-STEP SCORING PIPELINE
+    // =========================================================================
+    function getBatteryPercentileSegment(battery) {
+      if (battery <= 33) {
+        return {
+          label: '여유형',
+          rangeText: '백분위 1~33%',
+          desc: '혼자만의 조용한 휴식이 어울리는 상태예요 (백분위 1~33% 여유형 상권 매칭)'
+        };
+      }
+      if (battery <= 67) {
+        return {
+          label: '균형형',
+          rangeText: '백분위 34~67%',
+          desc: '적당한 활기와 여유가 균형을 이루는 상태예요 (백분위 34~67% 균형형 상권 매칭)'
+        };
+      }
+      return {
+        label: '활기형',
+        rangeText: '백분위 68~100%',
+        desc: '활기찬 에너지와 다채로운 공간이 어울리는 상태예요 (백분위 68~100% 활기형 상권 매칭)'
+      };
+    }
+
+    function getHourlyNormalizedTimePop(d) {
+      return {
+        '오전': Math.round(d.timePop['오전'] / 5),
+        '점심': Math.round(d.timePop['점심'] / 3),
+        '오후': Math.round(d.timePop['오후'] / 3),
+        '저녁': Math.round(d.timePop['저녁'] / 4),
+        '밤': Math.round(d.timePop['밤'] / 3)
+      };
+    }
+
+    // 6개 활동(카페 디저트, 독서, 쇼핑, 외식, 오락 여가, 뷰티) 기준으로 자치구 추정매출 건수 비중 산출
+    function getIndustryRatios(d) {
+      const s = d.salesTx;
+      const cafeDessertTx = s.카페;
+      const bookTx = Math.round(s.쇼핑 * 0.12 + s.문화 * 0.25);
+      const shopTx = Math.max(s.쇼핑 - Math.round(s.쇼핑 * 0.12), 0);
+      const foodTx = s.외식;
+      const leisureTx = Math.max(s.문화 - Math.round(s.문화 * 0.25), 0);
+      const beautyTx = s.뷰티;
+
+      const sum = cafeDessertTx + bookTx + shopTx + foodTx + leisureTx + beautyTx || 1;
+      const exact = {
+        카페디저트: Number(((cafeDessertTx / sum) * 100).toFixed(1)),
+        독서: Number(((bookTx / sum) * 100).toFixed(1)),
+        쇼핑: Number(((shopTx / sum) * 100).toFixed(1)),
+        외식: Number(((foodTx / sum) * 100).toFixed(1)),
+        오락여가: Number(((leisureTx / sum) * 100).toFixed(1)),
+        뷰티: Number(((beautyTx / sum) * 100).toFixed(1))
+      };
+      return { exact };
+    }
+
+    function scoreDistricts(battery, activity, timeSlot) {
+      const segment = getBatteryPercentileSegment(battery);
+      const actInfo = ACTIVITY_TO_INDUSTRY[activity] || ACTIVITY_TO_INDUSTRY['카페·디저트'];
+
+      const filtered = SEOUL_DISTRICT_DATA.filter((d) => d.type === segment.label);
+      const pool = filtered.length > 0 ? filtered : SEOUL_DISTRICT_DATA;
+
+      const enriched = pool.map((d) => {
+        const ratios = getIndustryRatios(d);
+        const hourlyTimePop = getHourlyNormalizedTimePop(d);
+        const lowestSlot = Object.entries(hourlyTimePop).sort((a, b) => a[1] - b[1])[0][0];
+        const activityShare = ratios.exact[actInfo.key] ?? ratios.exact.카페디저트;
+        const slotHourly = hourlyTimePop[timeSlot] || hourlyTimePop['오후'];
+
+        return {
+          ...d,
+          exactRatios: ratios.exact,
+          hourlyTimePop,
+          lowestSlot,
+          slotHourly,
+          activityShare,
+          activityLabel: actInfo.label,
+          filterRangeText: segment.rangeText,
+          filteredCount: pool.length
+        };
+      });
+
+      enriched.sort((a, b) => {
+        if (b.activityShare !== a.activityShare) {
+          return b.activityShare - a.activityShare;
+        }
+        return Math.abs(a.percentile - battery) - Math.abs(b.percentile - battery);
+      });
+
+      return enriched.map((item, idx) => ({
+        ...item,
+        rankInFilter: idx + 1
+      }));
+    }
+
+    function getSpotVisualTheme(activity, idx) {
+      const themes = {
+        '카페·디저트': [
+          { gradient: 'from-[#3E2723] to-[#6D4C41]', icon: 'coffee', badge: 'CAFE & DESSERT' },
+          { gradient: 'from-[#1B3B2B] to-[#4F772D]', icon: 'cup-soda', badge: 'BAKERY LOUNGE' },
+          { gradient: 'from-[#4A3B32] to-[#8D6E63]', icon: 'sun', badge: 'SWEET SPOT' }
+        ],
+        '독서': [
+          { gradient: 'from-[#2C3E50] to-[#4CA1AF]', icon: 'book-open', badge: 'BOOKSTORE & LIBRARY' },
+          { gradient: 'from-[#373B44] to-[#4286F4]', icon: 'bookmark', badge: 'CURATED BOOKSHOP' },
+          { gradient: 'from-[#1E3C72] to-[#2A5298]', icon: 'library', badge: 'READING SPACE' }
+        ],
+        '쇼핑': [
+          { gradient: 'from-[#312E81] to-[#4F46E5]', icon: 'shopping-bag', badge: 'CURATED SHOP' },
+          { gradient: 'from-[#1F2937] to-[#4B5563]', icon: 'store', badge: 'FLAGSHIP STORE' },
+          { gradient: 'from-[#065F46] to-[#059669]', icon: 'gift', badge: 'LIFESTYLE MALL' }
+        ],
+        '외식': [
+          { gradient: 'from-[#7F1D1D] to-[#B91C1C]', icon: 'utensils', badge: 'LOCAL DINING' },
+          { gradient: 'from-[#78350F] to-[#B45309]', icon: 'flame', badge: 'SIGNATURE TABLE' },
+          { gradient: 'from-[#1B3B2B] to-[#2F5233]', icon: 'soup', badge: 'NEIGHBORHOOD FOOD' }
+        ],
+        '오락·여가': [
+          { gradient: 'from-[#1D3557] to-[#457B9D]', icon: 'palette', badge: 'ENTERTAINMENT & LEISURE' },
+          { gradient: 'from-[#1B3B2B] to-[#2D6A4F]', icon: 'trees', badge: 'URBAN WALK' },
+          { gradient: 'from-[#3A0CA3] to-[#4361EE]', icon: 'sparkles', badge: 'CULTURE & PLAY' }
+        ],
+        '뷰티': [
+          { gradient: 'from-[#6B21A8] to-[#9333EA]', icon: 'sparkles', badge: 'BEAUTY FLAGSHIP' },
+          { gradient: 'from-[#831843] to-[#BE185D]', icon: 'heart', badge: 'CARE & SPA' },
+          { gradient: 'from-[#1E3A8A] to-[#2563EB]', icon: 'smile', badge: 'GLOW STUDIO' }
+        ]
+      };
+      const pool = themes[activity] || themes['카페·디저트'];
+      return pool[idx % pool.length];
+    }
+
+    // =========================================================================
+    // 4. REAL FAMOUS VENUES DB & GEMINI API INTEGRATION (Single Searchable Names)
+    // =========================================================================
+    const DISTRICT_ACTIVITY_VENUES = {
+      '금천구': {
+        '카페·디저트': [
+          { spotName: '빈스빈스 가산디지털점', category: '카페·디저트', location: '서울특별시 금천구 가산디지털1로 168', description: '가산디지털단지 인근에서 와플과 커피를 함께 즐기며 쉬어가기 좋은 카페입니다.' },
+          { spotName: '투썸플레이스 독산역점', category: '카페·디저트', location: '서울특별시 금천구 시흥대로 412', description: '독산동 생활권에서 케이크와 음료로 여유로운 시간을 보내기 알맞은 공간입니다.' },
+          { spotName: '할리스 금천구청역점', category: '카페·디저트', location: '서울특별시 금천구 시흥대로 398', description: '금천구청역 인근에서 차분하게 앉아 대화하거나 휴식하기 편한 카페입니다.' }
+        ],
+        '독서': [
+          { spotName: '금천구립독산도서관', category: '공공도서관', location: '서울특별시 금천구 독산로54길 84', description: '독산동 상권과 가까운 공공도서관으로 열람실과 자료실에서 조용히 독서하기 좋습니다.' },
+          { spotName: '금천구립가산도서관', category: '공공도서관', location: '서울특별시 금천구 가산로9길 82', description: '가산동 인근에서 차분하게 책과 자료를 읽으며 머물 수 있는 도서관입니다.' },
+          { spotName: '금천구립시흥도서관', category: '공공도서관', location: '서울특별시 금천구 시흥대로45길 35', description: '시흥동 일대에서 쾌적한 독서 환경을 제공하는 지역 거점 도서관입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '마리오아울렛', category: '아울렛 쇼핑몰', location: '서울특별시 금천구 디지털로9길 23', description: '가산디지털단지 패션 아울렛 타운을 대표하는 대형 쇼핑 공간으로 다양한 브랜드를 둘러보기 좋습니다.' },
+          { spotName: '현대아울렛 가산점', category: '아울렛 쇼핑몰', location: '서울특별시 금천구 디지털로10길 9', description: '실내 동선이 쾌적해 의류와 라이프스타일 브랜드를 한 번에 쇼핑하기 좋은 곳입니다.' },
+          { spotName: 'W몰', category: '복합쇼핑몰', location: '서울특별시 금천구 디지털로 188', description: '가산동 상권에서 패션·잡화 매장을 편하게 둘러볼 수 있는 쇼핑몰입니다.' }
+        ],
+        '외식': [
+          { spotName: '금천해태공원 먹자골목', category: '로컬 외식 상권', location: '서울특별시 금천구 시흥동', description: '시흥동 일대에서 다양한 한식과 캐주얼 식당을 고르기 좋은 지역 외식 공간입니다.' },
+          { spotName: '가산디지털단지 음식문화거리', category: '외식 상권', location: '서울특별시 금천구 가산동', description: '가산동 상권 내에 모여 있는 점심·저녁 식사 식당들을 편하게 이용할 수 있습니다.' },
+          { spotName: '독산동우시장', category: '전통시장 외식', location: '서울특별시 금천구 독산로', description: '독산동 일대에서 정겨운 시장 먹거리와 식당을 만날 수 있는 곳입니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '금천해태공원', category: '도심 공원', location: '서울특별시 금천구 시흥1동', description: '시흥1동 골목상권과 맞닿아 있어 가볍게 산책하며 기분을 전환하기 좋은 공원입니다.' },
+          { spotName: '안양천', category: '하천 산책로', location: '서울특별시 금천구 가산동', description: '금천구 서쪽을 따라 이어지는 하천 산책로로 걷기 운동과 여가 시간을 보내기 좋습니다.' },
+          { spotName: '독산동성당', category: '골목 문화공간', location: '서울특별시 금천구 독산4동', description: '독산4동 골목상권 인근에서 차분한 산책 동선과 함께 둘러보기 좋은 공간입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 가산디지털역점', category: '뷰티·헬스 스토어', location: '서울특별시 금천구 벚꽃로 298', description: '가산디지털역 상권에서 스킨케어·메이크업 제품을 둘러보기 편리한 매장입니다.' },
+          { spotName: '올리브영 독산역점', category: '뷰티·헬스 스토어', location: '서울특별시 금천구 시흥대로 415', description: '독산역 인근에서 일상 뷰티 케어 아이템을 빠르게 살펴보기 좋은 곳입니다.' },
+          { spotName: '마리오아울렛 뷰티관', category: '뷰티 쇼핑 공간', location: '서울특별시 금천구 디지털로9길 23', description: '아울렛 방문 동선과 연계해 화장품 및 바디케어 매장을 둘러보기 좋습니다.' }
+        ]
+      },
+      '도봉구': {
+        '카페·디저트': [
+          { spotName: '플랫폼창동61 카페', category: '복합문화 카페', location: '서울특별시 도봉구 마들로11길 74', description: '창동 문화공간 일대에서 음료와 휴식을 함께 즐길 수 있는 카페입니다.' },
+          { spotName: '스타벅스 쌍문역점', category: '카페·디저트', location: '서울특별시 도봉구 도봉로 455', description: '쌍문동 상권 중심에서 가볍게 커피와 디저트를 즐기며 쉬기 좋은 매장입니다.' },
+          { spotName: '도봉산입구 카페거리', category: '산책 연계 카페', location: '서울특별시 도봉구 도봉1동', description: '도봉산 산행이나 산책 전후에 음료 한 잔으로 휴식하기 좋은 곳입니다.' }
+        ],
+        '독서': [
+          { spotName: '도봉구립도서관', category: '공공도서관', location: '서울특별시 도봉구 마들로 756', description: '도봉구를 대표하는 공공도서관으로 열람 환경이 쾌적해 독서에 집중하기 좋습니다.' },
+          { spotName: '도봉기적의도서관', category: '공공도서관', location: '서울특별시 도봉구 해등로3길 19', description: '창동 인근에 자리한 도서관으로 차분하게 책을 읽으며 시간을 보내기 좋습니다.' },
+          { spotName: '둘리뮤지엄 북라운지', category: '문화·독서 공간', location: '서울특별시 도봉구 시루봉로1길 6', description: '쌍문동 일대에서 가족·개인 방문객이 문화 콘텐츠와 함께 쉬어가기 좋은 곳입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '쌍문시장', category: '전통시장', location: '서울특별시 도봉구 쌍문3동', description: '쌍문동을 대표하는 전통시장으로 식재료와 생활 잡화를 구경하기 좋습니다.' },
+          { spotName: '방학동도깨비시장', category: '전통시장', location: '서울특별시 도봉구 도봉로150길 40', description: '방학동 일대의 활기찬 전통시장으로 다양한 먹거리와 생활용품을 만날 수 있습니다.' },
+          { spotName: '창동골목시장', category: '전통시장', location: '서울특별시 도봉구 덕릉로59길 39', description: '창동 생활권에서 동네 상점 분위기와 장보기 재미를 느낄 수 있는 시장입니다.' }
+        ],
+        '외식': [
+          { spotName: '쌍문시장', category: '전통시장 외식', location: '서울특별시 도봉구 쌍문3동', description: '분식과 반찬, 든든한 한 끼 식사까지 다양한 로컬 먹거리를 즐길 수 있습니다.' },
+          { spotName: '도봉산입구', category: '외식 상권', location: '서울특별시 도봉구 도봉1동', description: '도봉1동 상권에서 두부·백반·전골 등 든든한 식사를 즐기기 좋은 곳입니다.' },
+          { spotName: '방학동도깨비시장', category: '전통시장 외식', location: '서울특별시 도봉구 도봉로150길 40', description: '시장 골목을 따라 다양한 로컬 음식과 간식을 맛볼 수 있는 곳입니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '플랫폼창동61', category: '복합문화공간', location: '서울특별시 도봉구 마들로11길 74', description: '컨테이너형 문화공간에서 공연·전시·여가 프로그램을 즐길 수 있는 창동 대표 명소입니다.' },
+          { spotName: '서울둘레길 도봉산코스', category: '도심 산책·트레킹', location: '서울특별시 도봉구 도봉1동', description: '도봉산 자락의 숲길을 따라 걸으며 자연 속에서 리프레시하기 좋은 여가 코스입니다.' },
+          { spotName: '둘리뮤지엄', category: '캐릭터 박물관', location: '서울특별시 도봉구 시루봉로1길 6', description: '쌍문동에 위치한 테마 박물관으로 가볍고 유쾌한 여가 시간을 보내기 좋습니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 쌍문역점', category: '뷰티·헬스 스토어', location: '서울특별시 도봉구 도봉로 459', description: '쌍문역 상권에서 기초·색조 화장품과 케어 제품을 둘러보기 좋은 곳입니다.' },
+          { spotName: '올리브영 창동역점', category: '뷰티·헬스 스토어', location: '서울특별시 도봉구 노해로63길 63', description: '창동역 인근에서 일상 뷰티 제품을 간편하게 확인할 수 있는 매장입니다.' },
+          { spotName: '올리브영 방학역점', category: '뷰티·헬스 스토어', location: '서울특별시 도봉구 도봉로 686', description: '방학동 생활권에서 스킨케어와 퍼스널 케어 제품을 고르기 편합니다.' }
+        ]
+      },
+      '용산구': {
+        '카페·디저트': [
+          { spotName: '맥심 플랜트', category: '스페셜티 커피 문화공간', location: '서울특별시 용산구 이태원로 250', description: '한남동·이태원 일대에서 층별 공간과 스페셜티 커피를 즐기며 쉬어가기 좋은 곳입니다.' },
+          { spotName: '앤트러사이트 한남점', category: '로스터리 카페', location: '서울특별시 용산구 이태원로54길 10', description: '한남동 골목에서 차분한 분위기 속에 드립 커피와 디저트를 맛볼 수 있는 카페입니다.' },
+          { spotName: '해방촌 신흥시장', category: '골목 카페·디저트 상권', location: '서울특별시 용산구 신흥로 95-6', description: '후암동·해방촌 일대의 개성 있는 카페와 디저트 공간을 산책하며 둘러보기 좋습니다.' }
+        ],
+        '독서': [
+          { spotName: '스틸북스', category: '큐레이션 서점', location: '서울특별시 용산구 이태원로 294', description: '한남동에서 디자인·예술·라이프스타일 도서를 감각적으로 큐레이션한 서점입니다.' },
+          { spotName: '현대카드 스토리지', category: '디자인·아카이브 공간', location: '서울특별시 용산구 이태원로 248', description: '이태원로 일대에서 디자인·건축·출판 관련 전시와 자료를 깊이 있게 접할 수 있습니다.' },
+          { spotName: '용산꿈나무종합타운', category: '독서·문화 공간', location: '서울특별시 용산구 원효로1길 25', description: '원효로 인근에서 도서 열람과 문화 공간을 함께 이용할 수 있는 곳입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '아이파크몰 용산점', category: '복합쇼핑몰', location: '서울특별시 용산구 한강대로23길 55', description: '용산역과 연결된 초대형 복합쇼핑몰로 패션·리빙·엔터테인먼트 매장이 모여 있습니다.' },
+          { spotName: '한남동 꼼데가르송길', category: '패션·쇼룸 거리', location: '서울특별시 용산구 이태원로54길', description: '한남동 특유의 감각적인 패션 플래그십과 부티크 숍들을 둘러보기 좋은 거리입니다.' },
+          { spotName: '이태원 앤틱가구거리', category: '인테리어·소품 거리', location: '서울특별시 용산구 이태원로 180', description: '빈티지 가구와 오브제, 소품 숍이 모여 있어 독특한 구경거리를 제공합니다.' }
+        ],
+        '외식': [
+          { spotName: '용리단길', category: '외식 골목상권', location: '서울특별시 용산구 한강대로40길', description: '신용산역·한강로 일대에서 트렌디한 다이닝과 미식 식당들이 모인 대표 외식 거리입니다.' },
+          { spotName: '경리단길', category: '외식 상권', location: '서울특별시 용산구 회나무로', description: '다양한 국적의 레스토랑과 캐주얼 다이닝을 골라 즐길 수 있는 용산 대표 상권입니다.' },
+          { spotName: '남영돈', category: '돼지고기 다이닝', location: '서울특별시 용산구 한강대로80길 17', description: '숙성 돼지고기 메뉴로 잘 알려진 용산구 대표 외식 명소입니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '국립중앙박물관', category: '박물관·전시', location: '서울특별시 용산구 서빙고로 137', description: '넓은 야외 정원과 상설·기획 전시를 여유롭게 관람하며 여가를 보내기 좋은 곳입니다.' },
+          { spotName: '리움미술관', category: '현대·고미술 미술관', location: '서울특별시 용산구 이태원로55길 60-16', description: '한남동에서 건축미와 수준 높은 미술 전시를 함께 감상할 수 있는 대표 미술관입니다.' },
+          { spotName: '용산가족공원', category: '도심 공원', location: '서울특별시 용산구 서빙고로 137', description: '탁 트인 잔디와 산책로를 따라 여유롭게 걷기 좋은 도심 속 공원입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 한남타운점', category: '뷰티 플래그십 스토어', location: '서울특별시 용산구 이태원로 229', description: '한남동에서 폭넓은 뷰티·웰니스 브랜드를 체험하고 둘러볼 수 있는 매장입니다.' },
+          { spotName: '탬버린즈 플래그십 스토어 한남', category: '향·뷰티 브랜드 공간', location: '서울특별시 용산구 이태원로54길 44', description: '한남동 감성이 담긴 향수와 핸드·바디 뷰티 제품을 경험할 수 있는 공간입니다.' },
+          { spotName: '아이파크몰 용산점', category: '뷰티·라이프스타일 쇼핑', location: '서울특별시 용산구 한강대로23길 55', description: '몰 내부의 화장품·뷰티 케어 매장을 날씨와 무관하게 편리하게 이용할 수 있습니다.' }
+        ]
+      },
+      '송파구': {
+        '카페·디저트': [
+          { spotName: '노티드 월드', category: '디저트·도넛 카페', location: '서울특별시 올림픽로 300', description: '잠실 일대에서 다채로운 도넛과 디저트, 음료를 즐길 수 있는 인기 디저트 공간입니다.' },
+          { spotName: '송리단길', category: '카페·디저트 골목상권', location: '서울특별시 송파구 백제고분로45길', description: '석촌호수 인근 골목마다 개성 있는 카페와 디저트 매장이 모여 있어 산책하며 들르기 좋습니다.' },
+          { spotName: '앤트러사이트 잠실점', category: '로스터리 카페', location: '서울특별시 송파구 올림픽로 300', description: '잠실 상권에서 원두 개성이 살아 있는 커피와 함께 차분히 휴식하기 좋은 곳입니다.' }
+        ],
+        '독서': [
+          { spotName: '송파책박물관', category: '책 테마 박물관·독서공간', location: '서울특별시 송파구 송파대로37길 77', description: '책의 역사와 문화를 체험하고 북라운지에서 여유롭게 독서하기 좋은 송파구 대표 공간입니다.' },
+          { spotName: '교보문고 잠실점', category: '대형서점', location: '서울특별시 송파구 올림픽로 269', description: '잠실역 인근에서 분야별 도서를 폭넓게 살펴보고 차분히 책 고르기를 즐길 수 있습니다.' },
+          { spotName: '아크앤북 잠실점', category: '큐레이션 서점', location: '서울특별시 송파구 올림픽로 300', description: '라이프스타일 테마별로 구성된 서가에서 감각적인 도서와 소품을 둘러보기 좋습니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '롯데월드몰', category: '복합쇼핑몰', location: '서울특별시 송파구 올림픽로 300', description: '잠실 관광특구를 대표하는 대형 복합쇼핑몰로 패션·리빙·레저를 한곳에서 즐깁니다.' },
+          { spotName: '문정동 로데오거리', category: '패션·아울렛 상권', location: '서울특별시 송파구 법원로', description: '문정동 일대에서 다양한 의류·스포츠·생활 브랜드를 합리적으로 둘러보기 좋은 거리입니다.' },
+          { spotName: '잠실새내역', category: '상점가', location: '서울특별시 송파구 잠실본동', description: '활기찬 상권 동선을 따라 캐주얼 쇼핑과 먹거리를 함께 즐기기 편한 곳입니다.' }
+        ],
+        '외식': [
+          { spotName: '송리단길', category: '외식 상권', location: '서울특별시 송파구 백제고분로45길', description: '파스타, 일식, 양식, 디저트까지 다채로운 맛집이 모여 있는 송파구 대표 외식 골목입니다.' },
+          { spotName: '방이먹자골목', category: '외식 상권', location: '서울특별시 송파구 오금로11길', description: '저녁 시간대 다양한 한식·구이·주점 메뉴를 고르기 좋은 활기찬 외식 거리입니다.' },
+          { spotName: '가락몰', category: '수산·외식 시장', location: '서울특별시 송파구 양재대로 932', description: '신선한 해산물과 다채로운 먹거리를 접할 수 있는 송파구의 대표 미식 거점입니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '석촌호수공원', category: '호수 산책공원', location: '서울특별시 송파구 잠실로 148', description: '동호와 서호를 따라 산책로가 잘 조성되어 있어 계절 풍경을 즐기며 걷기 좋습니다.' },
+          { spotName: '올림픽공원', category: '대규모 공원·여가공간', location: '서울특별시 송파구 올림픽로 424', description: '넓은 잔디밭과 산책로, 조형물이 어우러져 여유로운 야외 여가를 보내기에 제격입니다.' },
+          { spotName: '서울스카이', category: '전망대 여가공간', location: '서울특별시 송파구 올림픽로 300', description: '서울 도심과 한강 일대를 한눈에 조망하며 특별한 여가 시간을 보낼 수 있습니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 롯데월드몰점', category: '뷰티·헬스 스토어', location: '서울특별시 송파구 올림픽로 300', description: '잠실 쇼핑 동선 속에서 다양한 뷰티 브랜드와 신제품을 손쉽게 체험할 수 있습니다.' },
+          { spotName: '올리브영 송리단길점', category: '뷰티·헬스 스토어', location: '서울특별시 송파구 백제고분로 412', description: '송리단길 산책과 함께 스킨케어·향·메이크업 제품을 둘러보기 편리한 곳입니다.' },
+          { spotName: '롯데월드몰 뷰티관', category: '뷰티 쇼핑 공간', location: '서울특별시 송파구 올림픽로 300', description: '백화점·몰 연계 뷰티 매장에서 다양한 스킨케어와 화장품 브랜드를 비교해 볼 수 있습니다.' }
+        ]
+      },
+      '서초구': {
+        '카페·디저트': [
+          { spotName: '프릳츠 양재점', category: '로스터리·베이커리 카페', location: '서울특별시 서초구 마방로2길 16', description: '양재동 일대에서 개성 있는 커피와 베이커리를 여유롭게 즐길 수 있는 카페입니다.' },
+          { spotName: '스타벅스 파미에파크R점', category: '카페·디저트', location: '서울특별시 서초구 사평대로 205', description: '반포 일대에서 파미에파크 녹지와 함께 커피와 디저트로 휴식하기 좋은 공간입니다.' },
+          { spotName: '리사르커피 청담점', category: '에스프레소 바', location: '서울특별시 강남구 선릉로157길 24', description: '커피 맛에 집중한 차분한 분위기의 카페에서 깔끔한 한 잔을 즐기기 좋습니다.' }
+        ],
+        '독서': [
+          { spotName: '국립중앙도서관', category: '국립 도서관', location: '서울특별시 서초구 반포대로 201', description: '서초구를 대표하는 대규모 도서관으로 정숙하고 쾌적한 열람 공간에서 독서에 몰입할 수 있습니다.' },
+          { spotName: '교보문고 강남점', category: '대형서점', location: '서울특별시 서초구 서초대로74길 4', description: '방대한 도서 보유량과 차분한 독서 공간을 갖춘 서초·강남권 대표 서점입니다.' },
+          { spotName: '서초구립반포도서관', category: '공공도서관', location: '서울특별시 서초구 반포대로 240', description: '국립중앙도서관 인근에서 조용히 책을 읽고 자료를 탐색하기 좋은 공공도서관입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '신세계백화점 강남점', category: '백화점 쇼핑', location: '서울특별시 서초구 신반포로 176', description: '반포 상권의 대표 백화점으로 패션·리빙·식품관까지 폭넓은 쇼핑 경험을 제공합니다.' },
+          { spotName: '고투몰', category: '지하 쇼핑몰', location: '서울특별시 서초구 신반포로 지하 200', description: '고속터미널역과 이어진 쇼핑 공간으로 의류·잡화·소품을 합리적으로 둘러보기 좋습니다.' },
+          { spotName: '양재동 화훼공판장', category: '꽃·식물 쇼핑 공간', location: '서울특별시 서초구 강남대로 27', description: '다양한 꽃과 반려식물을 직접 보고 고를 수 있는 서초구만의 독특한 쇼핑 명소입니다.' }
+        ],
+        '외식': [
+          { spotName: '영동족발 본점', category: '족발 전문 외식', location: '서울특별시 서초구 사평대로27길 22', description: '서초구에서 오랜 시간 사랑받아 온 대표 외식 명소로 든든한 식사를 즐기기 좋습니다.' },
+          { spotName: '서초면옥', category: '한식·평양냉면 외식', location: '서울특별시 서초구 반포대로28길 56', description: '서초동 일대에서 정갈한 한식과 냉면 메뉴로 차분하게 식사할 수 있는 식당입니다.' },
+          { spotName: '파미에스테이션', category: '외식 스트리트', location: '서울특별시 서초구 사평대로 205', description: '다양한 캐주얼 레스토랑과 다이닝 매장이 모여 있어 취향에 맞게 선택하기 좋습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '예술의전당', category: '공연·미술 복합문화공간', location: '서울특별시 서초구 남부순환로 2406', description: '음악당, 오페라하우스, 미술관과 야외 광장이 어우러진 서초구 대표 문화·여가 거점입니다.' },
+          { spotName: '서리풀공원', category: '도심 숲길 공원', location: '서울특별시 서초구 서초동', description: '도심 한가운데서 숲길을 따라 걸으며 조용히 몸과 마음을 쉬어가기 좋은 공원입니다.' },
+          { spotName: '세빛섬', category: '한강 수상 문화공간', location: '서울특별시 서초구 올림픽대로 2085-14', description: '반포한강공원 인근에서 강변 풍경과 함께 산책과 여가를 즐길 수 있는 공간입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '신세계백화점 강남점', category: '뷰티·코스메틱 존', location: '서울특별시 서초구 신반포로 176', description: '국내외 주요 화장품·스킨케어·향수 브랜드가 모여 있어 한자리에서 비교하기 좋습니다.' },
+          { spotName: '올리브영 교대역점', category: '뷰티·헬스 스토어', location: '서울특별시 서초구 서초대로 296', description: '교대역 상권에서 데일리 스킨케어와 뷰티 제품을 손쉽게 둘러볼 수 있습니다.' },
+          { spotName: '올리브영 강남역중앙점', category: '뷰티·헬스 스토어', location: '서울특별시 서초구 강남대로 359', description: '유동 인구가 많은 역세권에서 다양한 뷰티 아이템을 빠르게 확인하기 좋은 매장입니다.' }
+        ]
+      },
+      '양천구': {
+        '카페·디저트': [
+          { spotName: '파리공원 카페거리', category: '공원 연계 카페', location: '서울특별시 양천구 목동동로 225', description: '파리공원 산책 동선과 함께 커피와 디저트를 즐기며 쉬어가기 좋은 곳입니다.' },
+          { spotName: '스타벅스 오목교역점', category: '카페·디저트', location: '서울특별시 양천구 목동로 225', description: '오목교역 발달상권에서 가볍게 음료와 디저트를 곁들이며 머물기 편한 카페입니다.' },
+          { spotName: '목동로데오 카페거리', category: '골목 카페 상권', location: '서울특별시 양천구 목동동로12길', description: '목동 주거·상권 밀집 지역에서 조용히 대화하거나 휴식하기 좋은 카페들이 자리합니다.' }
+        ],
+        '독서': [
+          { spotName: '양천구립도서관', category: '공공도서관', location: '서울특별시 양천구 목동서로 113', description: '목동 일대에서 차분하게 책을 읽고 학습·독서 시간을 보내기 좋은 공공도서관입니다.' },
+          { spotName: '양천중앙도서관', category: '공공도서관', location: '서울특별시 양천구 목동동로4길 60', description: '쾌적한 열람실과 다양한 도서 자료를 갖추어 집중해서 독서하기 좋습니다.' },
+          { spotName: '개울건강도서관', category: '지역 독서공간', location: '서울특별시 양천구 신정로11길 59', description: '신정동 일대에서 아늑한 분위기로 책과 함께 시간을 보낼 수 있는 도서관입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '현대백화점 목동점', category: '백화점 쇼핑', location: '서울특별시 양천구 목동동로 257', description: '목동 대표 백화점으로 패션·잡화·리빙 브랜드 쇼핑을 한 번에 즐기기 좋습니다.' },
+          { spotName: '목동로데오거리', category: '상점가', location: '서울특별시 양천구 목동동로12길', description: '의류 및 생활 매장이 모여 있어 가볍게 걸으며 쇼핑하기 좋은 거리입니다.' },
+          { spotName: '신정역 5번', category: '골목상권', location: '서울특별시 양천구 신정4동', description: '신정4동 생활권에서 동네 상점과 일용품을 편하게 둘러볼 수 있는 상권입니다.' }
+        ],
+        '외식': [
+          { spotName: '목동로데오거리', category: '외식 상권', location: '서울특별시 양천구 목동동로12길', description: '한식, 분식, 카페·식당 등 다양한 선택지가 모여 있는 목동의 대표 외식 공간입니다.' },
+          { spotName: '오목교역', category: '외식 상권', location: '서울특별시 양천구 목1동', description: '오목교역 주변에서 혼밥부터 모임 식사까지 폭넓게 선택할 수 있습니다.' },
+          { spotName: '신정역 5번', category: '골목 외식상권', location: '서울특별시 양천구 신정4동', description: '신정동 골목상권 특유의 편안한 분위기에서 식사하기 좋은 곳입니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '파리공원', category: '도심 공원', location: '서울특별시 양천구 목동동로 225', description: '한불 수교 100주년을 기념해 조성된 공원으로 나무 그늘 아래 산책하며 쉬기 좋습니다.' },
+          { spotName: '양천공원', category: '도심 공원', location: '서울특별시 양천구 목동서로 159', description: '산책로와 휴식 공간이 잘 갖춰져 있어 가볍게 걸으며 기분을 전환하기 좋습니다.' },
+          { spotName: '안양천생태공원', category: '하천 생태공원', location: '서울특별시 양천구 목동', description: '탁 트인 하천변 산책로와 자전거길로 탁한 기분을 날리며 여가를 즐기기 좋습니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 현대백화점목동점인근', category: '뷰티·헬스 스토어', location: '서울특별시 양천구 목동동로 257', description: '목동 중심 상권에서 기초 화장품과 헤어·바디 케어 제품을 둘러보기 좋습니다.' },
+          { spotName: '올리브영 오목교역점', category: '뷰티·헬스 스토어', location: '서울특별시 양천구 목동로 233', description: '오목교역 인근에서 다양한 뷰티 브랜드를 간편하게 확인할 수 있는 매장입니다.' },
+          { spotName: '현대백화점 목동점', category: '뷰티 쇼핑 공간', location: '서울특별시 양천구 목동동로 257', description: '백화점 내 화장품 매장에서 스킨케어와 색조 제품을 차분히 살펴볼 수 있습니다.' }
+        ]
+      },
+      '구로구': {
+        '카페·디저트': [
+          { spotName: '스타벅스 디큐브시티점', category: '카페·디저트', location: '서울특별시 구로구 경인로 662', description: '신도림·구로 일대에서 쇼핑과 함께 커피·디저트로 휴식하기 좋은 곳입니다.' },
+          { spotName: '구로디지털단지 카페거리', category: '카페·디저트 상권', location: '서울특별시 구로구 디지털로', description: '업무·상권 밀집 지역에서 음료와 디저트를 즐기며 잠시 숨을 고르기 좋습니다.' },
+          { spotName: '푸른수목원 카페', category: '공원 연계 휴식공간', location: '서울특별시 구로구 연동로 240', description: '수목원 산책과 함께 자연 속에서 차분하게 쉬어가기 좋은 공간입니다.' }
+        ],
+        '독서': [
+          { spotName: '구로구립도서관', category: '공공도서관', location: '서울특별시 구로구 가마산로25길 25', description: '구로구 대표 공공도서관으로 열람실과 자료실에서 조용히 독서하기 좋습니다.' },
+          { spotName: '고척도서관', category: '공공도서관', location: '서울특별시 구로구 고척로 125', description: '고척동 일대에서 차분한 독서 환경을 제공하는 지역 도서관입니다.' },
+          { spotName: '구로꿈나무도서관', category: '독서·문화 공간', location: '서울특별시 구로구 구로중앙로 152', description: '구로중앙로 인근에서 책을 읽으며 여유로운 시간을 보내기 좋은 곳입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '현대백화점 디큐브시티', category: '복합쇼핑몰', location: '서울특별시 구로구 경인로 662', description: '실내에서 패션, 리빙, 라이프스타일 매장을 쾌적하게 둘러볼 수 있는 복합 공간입니다.' },
+          { spotName: 'NC백화점 신구로점', category: '패션·쇼핑몰', location: '서울특별시 구로구 구로중앙로 152', description: '구로중앙로 상권에서 의류와 잡화를 합리적으로 쇼핑하기 좋은 곳입니다.' },
+          { spotName: '구로시장', category: '전통시장', location: '서울특별시 구로구 구로동로26길 36', description: '구로동 일대의 정감 있는 전통시장으로 다양한 상품과 먹거리를 만날 수 있습니다.' }
+        ],
+        '외식': [
+          { spotName: '구로시장', category: '전통시장 외식', location: '서울특별시 구로구 구로동로26길 36', description: '분식, 반찬, 한식 등 푸짐하고 정겨운 로컬 음식을 즐길 수 있는 시장입니다.' },
+          { spotName: '구로디지털단지', category: '외식 상권', location: '서울특별시 구로구 디지털로', description: '다양한 한식·중식·일식 식당이 모여 있어 취향에 맞는 식사를 고르기 쉽습니다.' },
+          { spotName: '남구로역 3번', category: '골목 외식상권', location: '서울특별시 구로구 구로2동', description: '구로2동 골목상권 주변에서 소박하고 든든한 식사를 즐길 수 있습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '푸른수목원', category: '수목원·산책', location: '서울특별시 구로구 연동로 240', description: '서울시 최초의 시립수목원으로 다양한 식물원과 산책로를 따라 여유롭게 거닐기 좋습니다.' },
+          { spotName: '고척스카이돔', category: '스포츠·공연 문화공간', location: '서울특별시 구로구 경인로 430', description: '야구 경기와 공연 등 다채로운 문화·오락 이벤트를 즐길 수 있는 대표 공간입니다.' },
+          { spotName: '안양천 산책로', category: '하천 산책로', location: '서울특별시 구로구 구로동', description: '안양천을 따라 조성된 길에서 가볍게 걸으며 기분 전환을 하기 좋습니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 구로디지털역점', category: '뷰티·헬스 스토어', location: '서울특별시 구로구 도림천로 477', description: '구로디지털역 상권에서 스킨케어와 메이크업 제품을 편하게 둘러볼 수 있습니다.' },
+          { spotName: '올리브영 남구로역점', category: '뷰티·헬스 스토어', location: '서울특별시 구로구 구로중앙로 55', description: '남구로역 인근에서 일상 뷰티 케어 아이템을 고르기 좋은 매장입니다.' },
+          { spotName: '현대백화점 디큐브시티', category: '뷰티 쇼핑 공간', location: '서울특별시 구로구 경인로 662', description: '몰 내 뷰티 매장에서 다양한 스킨케어 및 향·메이크업 브랜드를 만날 수 있습니다.' }
+        ]
+      },
+      '강남구': {
+        '카페·디저트': [
+          { spotName: '테라로사 포스코센터점', category: '로스터리 카페', location: '서울특별시 강남구 테헤란로 440', description: '테헤란로 상권에서 스페셜티 드립 커피와 함께 차분히 휴식하기 좋은 카페입니다.' },
+          { spotName: '알베르', category: '브런치·디저트 카페', location: '서울특별시 강남구 강남대로102길 34', description: '강남역 일대에서 커피와 디저트를 즐기며 여유로운 시간을 보내기 좋은 공간입니다.' },
+          { spotName: '펠트커피 도산공원점', category: '스페셜티 커피', location: '서울특별시 강남구 도산대로45길 18', description: '도산공원 인근에서 깊고 깔끔한 커피 맛을 경험할 수 있는 대표 카페입니다.' }
+        ],
+        '독서': [
+          { spotName: '별마당 도서관', category: '개방형 도서관', location: '서울특별시 강남구 영동대로 513', description: '코엑스 몰 중심에 자리한 열린 도서관으로 다양한 책과 공간을 둘러보기 좋습니다.' },
+          { spotName: '최인아책방 선릉점', category: '큐레이션 서점', location: '서울특별시 강남구 선릉로 528', description: '인문·교양 큐레이션과 북토크 등 독서 문화가 살아 있는 강남 대표 서점입니다.' },
+          { spotName: '영풍문고 강남역점', category: '대형서점', location: '서울특별시 강남구 강남대로 390', description: '강남역 인근에서 폭넓은 도서를 살펴보고 차분히 책과 시간을 보내기 좋습니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '스타필드 코엑스몰', category: '복합쇼핑몰', location: '서울특별시 강남구 영동대로 513', description: '삼성동 상권을 대표하는 초대형 지하 쇼핑몰로 패션·리빙·엔터테인먼트를 한 번에 즐깁니다.' },
+          { spotName: '현대백화점 무역센터점', category: '백화점 쇼핑', location: '서울특별시 강남구 테헤란로 517', description: '삼성역과 연결된 백화점으로 명품·패션·식품관까지 쾌적하게 쇼핑할 수 있습니다.' },
+          { spotName: '가로수길', category: '패션·편집숍 거리', location: '서울특별시 강남구 가로수길', description: '개성 있는 브랜드 쇼룸과 편집숍, 소품 매장이 이어지는 강남의 대표 쇼핑 거리입니다.' }
+        ],
+        '외식': [
+          { spotName: '진미평양냉면', category: '한식·평양냉면 외식', location: '서울특별시 강남구 학동로 305-3', description: '청담·논현 일대에서 깊은 육향의 평양냉면과 제육으로 이름난 대표 맛집입니다.' },
+          { spotName: '평가옥 삼성점', category: '한식·어복쟁반 외식', location: '서울특별시 강남구 삼성로104길 20', description: '삼성동 상권에서 어복쟁반과 평양냉면 등 정갈한 한식을 즐길 수 있는 식당입니다.' },
+          { spotName: '다운타우너 청담점', category: '버거 다이닝', location: '서울특별시 강남구 도산대로53길 14', description: '청담·도산 일대에서 캐주얼하고 감각적인 외식을 즐기기 좋은 곳입니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '선릉과 정릉', category: '왕릉·도심 산책숲', location: '서울특별시 강남구 선릉로 100', description: '선릉역과 삼성역 사이 울창한 소나무 숲길을 따라 조용히 산책하며 쉬기 좋은 유적 공원입니다.' },
+          { spotName: '코엑스 아쿠아리움', category: '테마 아쿠아리움', location: '서울특별시 강남구 영동대로 513', description: '삼성동 코엑스 내에서 다채로운 해양 생물을 관람하며 여가를 보낼 수 있는 공간입니다.' },
+          { spotName: 'K현대미술관', category: '현대미술관', location: '서울특별시 강남구 선릉로 807', description: '압구정·청담 일대에서 현대미술과 미디어·설치 전시를 관람하기 좋은 미술관입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '시코르 강남역점', category: '뷰티 전문 편집숍', location: '서울특별시 강남구 강남대로 408', description: '다양한 색조·스킨케어·향수 브랜드를 자유롭게 테스트해 볼 수 있는 뷰티 공간입니다.' },
+          { spotName: '올리브영 강남타운점', category: '뷰티 플래그십 스토어', location: '서울특별시 강남구 강남대로 429', description: '강남대로 중심에서 폭넓은 뷰티·헬스 제품을 한눈에 둘러볼 수 있는 대형 매장입니다.' },
+          { spotName: '가로수길', category: '뷰티·플래그십 거리', location: '서울특별시 강남구 가로수길', description: '화장품·향수·스킨케어 브랜드 플래그십 매장이 모여 있어 뷰티 투어하기 좋습니다.' }
+        ]
+      },
+      '은평구': {
+        '카페·디저트': [
+          { spotName: '은평한옥마을 카페', category: '한옥 카페', location: '서울특별시 은평구 연서로50길', description: '북한산과 한옥 풍경이 어우러진 공간에서 차와 커피로 차분히 쉬어가기 좋습니다.' },
+          { spotName: '스타벅스 연신내역점', category: '카페·디저트', location: '서울특별시 은평구 연서로 220', description: '연신내 발달상권에서 가볍게 음료와 디저트를 즐기며 머물기 편한 카페입니다.' },
+          { spotName: '불광천 카페거리', category: '하천변 카페', location: '서울특별시 은평구 응암동', description: '불광천 산책로 인근에서 음료 한 잔과 함께 여유로운 시간을 보내기 좋습니다.' }
+        ],
+        '독서': [
+          { spotName: '은평구립도서관', category: '공공도서관', location: '서울특별시 은평구 연서로 346', description: '연신내 인근에서 조용히 책을 읽고 학습·독서 시간을 보내기 좋은 도서관입니다.' },
+          { spotName: '구립증산정보도서관', category: '공공도서관', location: '서울특별시 은평구 증산서길 90', description: '증산동 일대에서 차분하게 열람하며 독서에 집중할 수 있는 공간입니다.' },
+          { spotName: '은평한옥마을 작은도서관', category: '문화·독서 공간', location: '서울특별시 은평구 연서로50길', description: '한옥마을 산책과 연계해 조용한 독서 분위기를 느껴볼 수 있는 곳입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '연신내역', category: '발달상권', location: '서울특별시 은평구 불광1동', description: '은평구 대표 상권으로 패션, 잡화, 생활 매장이 밀집해 구경하기 좋습니다.' },
+          { spotName: '대림시장', category: '전통시장', location: '서울특별시 은평구 통일로 784', description: '불광·대조 일대에서 생활용품과 로컬 상품을 편하게 둘러볼 수 있는 시장입니다.' },
+          { spotName: '응암역 3번', category: '골목상권', location: '서울특별시 은평구 역촌동', description: '역촌·응암 생활권에서 동네 상점 분위기를 느끼며 둘러보기 좋은 곳입니다.' }
+        ],
+        '외식': [
+          { spotName: '연신내역', category: '외식 상권', location: '서울특별시 은평구 불광1동', description: '다양한 한식, 고기, 분식, 다이닝 매장이 모여 있어 외식 선택지가 풍부합니다.' },
+          { spotName: '은평한옥마을', category: '한식·외식 공간', location: '서울특별시 은평구 연서로50길', description: '한옥 정취 속에서 정갈한 식사를 즐기기 좋은 은평구 대표 명소입니다.' },
+          { spotName: '응암역 3번', category: '골목 외식상권', location: '서울특별시 은평구 역촌동', description: '역촌동 일대에서 편안하고 부담 없는 동네 맛집을 찾기 좋습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '은평한옥마을', category: '한옥·문화 산책공간', location: '서울특별시 은평구 연서로50길', description: '전통 한옥과 북한산 자락이 어우러져 산책하며 여가를 보내기 좋은 곳입니다.' },
+          { spotName: '진관사', category: '사찰·숲길 여가', location: '서울특별시 은평구 진관길 73', description: '북한산 계곡과 숲길이 이어져 조용히 걸으며 마음을 가라앉히기 좋습니다.' },
+          { spotName: '불광천 산책로', category: '하천 산책로', location: '서울특별시 은평구 불광동', description: '천변 길을 따라 가볍게 걷거나 자전거를 타며 리프레시하기 좋은 공간입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 연신내역점', category: '뷰티·헬스 스토어', location: '서울특별시 은평구 연서로 214', description: '연신내 상권에서 기초·색조 화장품과 케어 제품을 둘러보기 좋은 매장입니다.' },
+          { spotName: '올리브영 응암역점', category: '뷰티·헬스 스토어', location: '서울특별시 은평구 연서로 62', description: '응암역 인근에서 일상 뷰티 제품을 간편하게 확인할 수 있습니다.' },
+          { spotName: '올리브영 불광역점', category: '뷰티·헬스 스토어', location: '서울특별시 은평구 통일로 715', description: '불광역 상권에서 스킨케어와 퍼스널 케어 아이템을 고르기 편합니다.' }
+        ]
+      },
+      '종로구': {
+        '카페·디저트': [
+          { spotName: '프릳츠 원서점', category: '로스터리·베이커리 카페', location: '서울특별시 종로구 율곡로 83', description: '한옥 공간에서 스페셜티 커피와 베이커리 디저트를 여유롭게 즐기기 좋습니다.' },
+          { spotName: '테라로사 광화문점', category: '로스터리 카페', location: '서울특별시 종로구 종로1길 50', description: '광화문 인근에서 차분한 좌석과 커피 한 잔으로 휴식하기 좋은 카페입니다.' },
+          { spotName: '학림다방', category: '클래식 카페', location: '서울특별시 종로구 대학로 119', description: '대학로에서 오랜 역사를 이어온 카페로 클래식한 분위기에서 쉬어가기 좋습니다.' }
+        ],
+        '독서': [
+          { spotName: '교보문고 광화문점', category: '대형서점', location: '서울특별시 종로구 종로 1', description: '방대한 도서 큐레이션과 독서 라운지를 갖춘 종로 대표 대형 서점입니다.' },
+          { spotName: '대오서점', category: '헌책방', location: '서울특별시 종로구 자하문로7길 55', description: '서촌 골목의 고즈넉한 분위기 속에서 오래된 책과 공간을 둘러보기 좋습니다.' },
+          { spotName: '청운문학도서관', category: '한옥 공공도서관', location: '서울특별시 종로구 자하문로36길 40', description: '인왕산 자락의 한옥 도서관으로 자연을 바라보며 차분히 독서할 수 있습니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '쌈지길', category: '공예·소품 쇼핑몰', location: '서울특별시 종로구 인사동길 44', description: '인사동 중심에서 공예품과 감성 소품 숍을 천천히 구경하기 좋은 공간입니다.' },
+          { spotName: '익선동 한옥거리', category: '골목 상점거리', location: '서울특별시 종로구 수표로28길', description: '한옥 골목을 따라 액세서리, 향수, 소품 숍이 모여 있어 둘러보기 좋습니다.' },
+          { spotName: '광화문 D타워', category: '복합쇼핑몰', location: '서울특별시 종로구 종로3길 17', description: '쾌적한 실내 동선을 따라 라이프스타일 매장과 식당을 이용할 수 있습니다.' }
+        ],
+        '외식': [
+          { spotName: '토속촌 삼계탕', category: '한식 노포', location: '서울특별시 종로구 자하문로5길 5', description: '서촌 상권을 대표하는 한옥 식당으로 든든한 한식 메뉴를 즐길 수 있습니다.' },
+          { spotName: '광장시장', category: '전통시장 외식', location: '서울특별시 종로구 창경궁로 88', description: '빈대떡, 육회, 김밥 등 다양한 로컬 먹거리를 즐길 수 있는 대표 시장입니다.' },
+          { spotName: '호호식당 대학로점', category: '가정식 외식', location: '서울특별시 종로구 대학로9길 35', description: '혜화동 한옥 공간에서 정갈한 한 끼 식사를 즐기기 좋은 곳입니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '국립현대미술관 서울', category: '미술관·전시', location: '서울특별시 종로구 삼청로 30', description: '경복궁 옆에서 현대미술 전시와 마당 산책을 함께 즐길 수 있는 문화공간입니다.' },
+          { spotName: '대림미술관', category: '사진·디자인 미술관', location: '서울특별시 종로구 자하문로4길 21', description: '서촌 골목과 어우러진 전시 공간에서 문화 여가를 보내기 좋습니다.' },
+          { spotName: '아르코미술관', category: '공연·전시 문화공간', location: '서울특별시 종로구 대학로 104', description: '대학로 예술 거리 중심에서 전시 관람과 주변 산책을 함께 즐기기 좋습니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 광화문점', category: '뷰티·헬스 스토어', location: '서울특별시 종로구 종로 33', description: '광화문·종각 상권에서 다양한 스킨케어와 뷰티 제품을 둘러보기 좋습니다.' },
+          { spotName: '올리브영 인사동점', category: '뷰티·헬스 스토어', location: '서울특별시 종로구 인사동길 49', description: '인사동 상권에서 선물용·데일리 뷰티 아이템을 살펴보기 편한 곳입니다.' },
+          { spotName: '올리브영 대학로점', category: '뷰티·헬스 스토어', location: '서울특별시 종로구 대학로 128', description: '대학로 상권에서 화장품 및 퍼스널 케어 제품을 가볍게 확인하기 좋습니다.' }
+        ]
+      },
+      '강서구': {
+        '카페·디저트': [
+          { spotName: '서울식물원 온실 카페', category: '식물원 연계 휴식공간', location: '서울특별시 강서구 마곡동로 161', description: '마곡 일대에서 푸른 식물과 함께 차분하게 머물며 휴식하기 좋은 공간입니다.' },
+          { spotName: '스타벅스 마곡역점', category: '카페·디저트', location: '서울특별시 강서구 마곡중앙6로 66', description: '마곡 상권에서 음료와 디저트로 편하게 쉬어가기 좋은 카페입니다.' },
+          { spotName: '화곡역 카페거리', category: '골목 카페 상권', location: '서울특별시 강서구 화곡본동', description: '화곡역 주변에서 가볍게 커피나 차를 즐기며 휴식할 수 있는 곳들입니다.' }
+        ],
+        '독서': [
+          { spotName: '서울식물원 식물전문도서관', category: '테마 도서관', location: '서울특별시 강서구 마곡동로 161', description: '식물과 자연 관련 도서를 조용히 열람하며 차분한 시간을 보낼 수 있습니다.' },
+          { spotName: '강서구립가양도서관', category: '공공도서관', location: '서울특별시 강서구 양천로57길 34', description: '가양동 일대에서 조용히 책을 읽고 독서 시간을 갖기 좋은 공공도서관입니다.' },
+          { spotName: '곰달래도서관', category: '지역 독서공간', location: '서울특별시 강서구 화곡로18길 55', description: '화곡2동 상권 인근에서 책과 함께 차분한 시간을 보내기 좋은 도서관입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '롯데몰 김포공항점', category: '복합쇼핑몰', location: '서울특별시 강서구 하늘길 77', description: '쇼핑몰과 공원 동선이 결합되어 패션·리빙·외식을 한 번에 즐기기 좋습니다.' },
+          { spotName: '화곡본동시장', category: '전통시장', location: '서울특별시 강서구 까치산로4길 25', description: '화곡역 인근의 활기찬 전통시장으로 먹거리와 생활용품을 둘러보기 좋습니다.' },
+          { spotName: '까치산시장', category: '전통시장', location: '서울특별시 강서구 강서로 13길 43', description: '까치산역 주변에서 정감 있는 시장 쇼핑과 구경거리를 즐길 수 있습니다.' }
+        ],
+        '외식': [
+          { spotName: '화곡본동시장', category: '전통시장 외식', location: '서울특별시 강서구 까치산로4길 25', description: '시장 골목에서 분식, 만두, 반찬 등 다채로운 먹거리를 맛볼 수 있습니다.' },
+          { spotName: '마곡나루 외식상권', category: '외식 상권', location: '서울특별시 강서구 마곡중앙로', description: '마곡 일대에 모여 있는 다양한 레스토랑과 식당에서 식사하기 좋습니다.' },
+          { spotName: '까치산역 4번', category: '골목 외식상권', location: '서울특별시 강서구 화곡1동', description: '화곡1동 주변에서 캐주얼하고 든든한 식사를 즐길 수 있는 곳들입니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '서울식물원', category: '식물원·공원', location: '서울특별시 강서구 마곡동로 161', description: '열린숲과 주제원, 온실이 조성되어 있어 산책하며 여유로운 여가를 즐기기 좋습니다.' },
+          { spotName: 'LG아트센터 서울', category: '공연·문화공간', location: '서울특별시 강서구 마곡중앙로 136', description: '마곡에 자리한 공연·문화 시설로 수준 높은 예술 여가를 경험할 수 있습니다.' },
+          { spotName: '서서울호수공원', category: '호수 공원', location: '서울특별시 강서구 남부순환로8길 76', description: '물과 정원이 어우러진 산책로에서 가볍게 걸으며 기분 전환하기 좋습니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 마곡역점', category: '뷰티·헬스 스토어', location: '서울특별시 강서구 마곡중앙6로 70', description: '마곡 상권에서 스킨케어·메이크업 제품을 손쉽게 확인하고 둘러볼 수 있습니다.' },
+          { spotName: '올리브영 화곡역점', category: '뷰티·헬스 스토어', location: '서울특별시 강서구 화곡로 149', description: '화곡역 상권에서 일상 뷰티 케어 아이템을 살펴보기 편리한 매장입니다.' },
+          { spotName: '롯데몰 김포공항점', category: '뷰티 쇼핑 공간', location: '서울특별시 강서구 하늘길 77', description: '몰 내 화장품 및 라이프스타일 매장에서 뷰티 제품을 둘러보기 좋습니다.' }
+        ]
+      },
+      '중구': {
+        '카페·디저트': [
+          { spotName: '커피한약방', category: '빈티지 카페', location: '서울특별시 중구 삼일대로12길 16', description: '을지로 골목에서 레트로한 분위기와 커피·디저트를 즐기기 좋은 대표 카페입니다.' },
+          { spotName: '분카샤', category: '감성 카페', location: '서울특별시 중구 을지로14길 20', description: '을지로 일대에서 차분한 분위기로 커피와 휴식을 즐길 수 있는 공간입니다.' },
+          { spotName: '태극당 본점', category: '노포 베이커리 카페', location: '서울특별시 중구 동호로 24길 7', description: '장충동·동대입구 인근의 유서 깊은 베이커리로 모나카와 빵을 즐기기 좋습니다.' }
+        ],
+        '독서': [
+          { spotName: '서울도서관', category: '대표 도서관', location: '서울특별시 중구 세종대로 110', description: '서울광장 옆 도서관에서 차분한 열람 공간과 다양한 도서 자료를 이용할 수 있습니다.' },
+          { spotName: '아크앤북 을지로점', category: '큐레이션 서점', location: '서울특별시 중구 을지로 30', description: '을지로 중심에서 책과 라이프스타일 굿즈를 함께 둘러보기 좋은 서점입니다.' },
+          { spotName: '영풍문고 종각종로본점', category: '대형서점', location: '서울특별시 종로구 청계천로 41', description: '청계천·종각 인근에서 폭넓은 도서를 살펴보며 독서 코스를 짜기 좋습니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '롯데백화점 본점', category: '백화점 쇼핑', location: '서울특별시 중구 소공동 1', description: '명동·소공동 상권의 대표 백화점으로 패션·잡화·명품 쇼핑을 즐기기 좋습니다.' },
+          { spotName: '신세계백화점 본점', category: '백화점 쇼핑', location: '서울특별시 중구 소공로 63', description: '회현·명동 일대에서 고급스러운 쇼핑 동선과 건축미를 함께 즐길 수 있습니다.' },
+          { spotName: '두타몰', category: '패션 쇼핑몰', location: '서울특별시 중구 장충단로 275', description: '동대문 상권에서 패션·액세서리·라이프스타일 매장을 둘러보기 좋은 몰입니다.' }
+        ],
+        '외식': [
+          { spotName: '명동교자 본점', category: '칼국수·만두 외식', location: '서울특별시 중구 명동10길 29', description: '명동 관광특구를 대표하는 유명 식당으로 칼국수와 만두를 맛볼 수 있습니다.' },
+          { spotName: '을지면옥', category: '한식·평양냉면 외식', location: '서울특별시 중구 충무로17길 1-1', description: '을지로 일대에서 깊은 맛의 평양냉면과 한식 메뉴로 알려진 노포입니다.' },
+          { spotName: '남대문시장', category: '전통시장 외식', location: '서울특별시 중구 남대문시장4길 21', description: '칼국수골목과 다양한 시장 먹거리가 모여 있어 활기찬 식사를 즐길 수 있습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '동대문디자인플라자', category: '복합문화·전시공간', location: '서울특별시 중구 을지로 281', description: '전시, 디자인 마켓, 공원 산책로가 어우러진 중구 대표 문화 여가 공간입니다.' },
+          { spotName: '덕수궁', category: '고궁·산책공간', location: '서울특별시 중구 세종대로 99', description: '시청·정동 일대에서 고궁의 돌담길과 정원을 따라 차분히 산책하기 좋습니다.' },
+          { spotName: '국립극장', category: '공연예술 공간', location: '서울특별시 중구 장충단로 59', description: '남산 자락에서 연극·무용·국악 등 다양한 공연 여가를 즐길 수 있는 곳입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 명동타운점', category: '뷰티 플래그십 스토어', location: '서울특별시 중구 명동길 53', description: '명동 상권에서 다양한 K-뷰티 브랜드와 신제품을 한눈에 둘러볼 수 있습니다.' },
+          { spotName: '신세계백화점 본점', category: '뷰티 쇼핑 공간', location: '서울특별시 중구 소공로 63', description: '백화점 내 화장품·향수 매장에서 스킨케어와 뷰티 제품을 살펴보기 좋습니다.' },
+          { spotName: '롯데백화점 본점', category: '뷰티 쇼핑 공간', location: '서울특별시 중구 소공동 1', description: '소공동 상권에서 폭넓은 뷰티·스킨케어 브랜드를 편리하게 이용할 수 있습니다.' }
+        ]
+      },
+      '영등포구': {
+        '카페·디저트': [
+          { spotName: '테라로사 여의도점', category: '로스터리 카페', location: '서울특별시 영등포구 국제금융로 10', description: '여의도 일대에서 스페셜티 커피와 함께 차분하게 휴식하기 좋은 카페입니다.' },
+          { spotName: '올드문래', category: '복합문화 카페', location: '서울특별시 영등포구 도림로125길 10', description: '문래동 철공소 골목 감성이 살아 있는 공간에서 커피와 디저트를 즐길 수 있습니다.' },
+          { spotName: '블루보틀 여의도점', category: '스페셜티 카페', location: '서울특별시 영등포구 여의대로 108', description: '여의도에서 깔끔한 커피 한 잔과 함께 잠시 쉬어가기 좋은 곳입니다.' }
+        ],
+        '독서': [
+          { spotName: '영풍문고 여의도IFC몰점', category: '대형서점', location: '서울특별시 영등포구 국제금융로 10', description: '여의도에서 다양한 도서를 살펴보며 차분하게 책 고르기를 즐길 수 있습니다.' },
+          { spotName: '교보문고 영등포점', category: '대형서점', location: '서울특별시 영등포구 경방로 10', description: '영등포역 인근에서 폭넓은 도서를 구경하고 독서 시간을 갖기 좋은 서점입니다.' },
+          { spotName: '문래창작촌', category: '예술·독서 산책공간', location: '서울특별시 영등포구 도림로125길', description: '문래예술촌 골목의 아늑한 카페·공방 분위기와 함께 산책·독서를 즐기기 좋습니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '더현대 서울', category: '백화점·복합쇼핑몰', location: '서울특별시 영등포구 여의대로 108', description: '실내 조경과 개방감 있는 공간에서 패션·리빙·팝업 쇼핑을 즐기기 좋습니다.' },
+          { spotName: '타임스퀘어', category: '복합쇼핑몰', location: '서울특별시 영등포구 영중로 15', description: '영등포 상권을 대표하는 대형 쇼핑몰로 패션·라이프스타일 매장이 모여 있습니다.' },
+          { spotName: 'IFC몰', category: '복합쇼핑몰', location: '서울특별시 영등포구 국제금융로 10', description: '여의도에서 쾌적한 실내 동선으로 쇼핑과 식사를 함께 즐기기 좋은 곳입니다.' }
+        ],
+        '외식': [
+          { spotName: '문래창작촌', category: '외식 골목상권', location: '서울특별시 영등포구 도림로125길', description: '개성 있는 식당과 다이닝 공간들이 모여 있어 분위기 있게 식사하기 좋습니다.' },
+          { spotName: '여의도 진주집', category: '한식·국수 외식', location: '서울특별시 영등포구 국제금융로6길 33', description: '여의도에서 든든한 한 끼 식사로 잘 알려진 대표 외식 명소입니다.' },
+          { spotName: '영등포전통시장', category: '전통시장 외식', location: '서울특별시 영등포구 영중로', description: '영등포 일대에서 활기찬 시장 분위기와 함께 다양한 먹거리를 즐길 수 있습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '여의도한강공원', category: '한강 공원', location: '서울특별시 영등포구 여의동로 330', description: '한강변 산책로와 열린 공간에서 바람을 쐬며 여유로운 여가를 보내기 좋습니다.' },
+          { spotName: '문래예술촌', category: '예술·골목 여가공간', location: '서울특별시 영등포구 도림로125길', description: '벽화와 공방, 갤러리가 어우러진 골목을 걸으며 독특한 여가를 즐길 수 있습니다.' },
+          { spotName: '63아트', category: '전망·전시공간', location: '서울특별시 영등포구 63로 50', description: '여의도 한강 전망과 함께 전시 콘텐츠를 관람할 수 있는 공간입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '더현대 서울', category: '뷰티·코스메틱 존', location: '서울특별시 영등포구 여의대로 108', description: '다양한 뷰티·스킨케어·향수 브랜드 매장이 모여 있어 구경하기 좋습니다.' },
+          { spotName: '올리브영 타임스퀘어점', category: '뷰티·헬스 스토어', location: '서울특별시 영등포구 영중로 15', description: '영등포 중심 상권에서 기초·색조 화장품과 케어 제품을 둘러보기 편합니다.' },
+          { spotName: '올리브영 여의도역점', category: '뷰티·헬스 스토어', location: '서울특별시 영등포구 의사당대로 97', description: '여의도역 인근에서 데일리 뷰티 제품을 간편하게 확인할 수 있는 매장입니다.' }
+        ]
+      },
+      '성동구': {
+        '카페·디저트': [
+          { spotName: '대림창고 갤러리컬럼', category: '복합문화 카페', location: '서울특별시 성동구 성수이로 78', description: '성수동 대표 카페 공간으로 넓은 공간과 음료·디저트를 함께 즐기기 좋습니다.' },
+          { spotName: '센터커피 서울숲점', category: '로스터리 카페', location: '서울특별시 성동구 서울숲2길 28-11', description: '서울숲 인근에서 스페셜티 커피와 함께 차분한 시간을 보내기 좋은 카페입니다.' },
+          { spotName: '어니언 성수', category: '베이커리 카페', location: '서울특별시 성동구 아차산로9길 8', description: '성수역 주변에서 다양한 베이커리 디저트와 커피를 즐길 수 있는 인기 카페입니다.' }
+        ],
+        '독서': [
+          { spotName: '아크앤북 성수점', category: '큐레이션 서점', location: '서울특별시 성동구 아차산로 17', description: '성수동에서 감각적인 큐레이션 도서와 라이프스타일 공간을 함께 즐길 수 있습니다.' },
+          { spotName: '성수동 스틸북스', category: '북숍', location: '서울특별시 성동구 연무장길', description: '성수동 특유의 크리에이티브한 분위기 속에서 책을 둘러보기 좋은 공간입니다.' },
+          { spotName: '서울숲 지혜의숲', category: '휴식·독서 공간', location: '서울특별시 성동구 뚝섬로 273', description: '서울숲 주변의 푸른 자연 속에서 여유롭게 산책하며 휴식하기 좋습니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '포인트오브뷰', category: '문구·오브제 숍', location: '서울특별시 성동구 연무장길 18', description: '성수동에서 문구, 데스크 용품, 오브제를 층별로 구경할 수 있는 편집숍입니다.' },
+          { spotName: '무신사 스토어 성수@대림창고', category: '패션 플래그십 스토어', location: '서울특별시 성동구 성수이로 74', description: '성수동 핵심 거리에서 다채로운 패션 브랜드를 둘러보기 좋은 매장입니다.' },
+          { spotName: 'LCDC SEOUL', category: '복합문화·리빙 쇼핑공간', location: '서울특별시 성동구 연무장17길 10', description: '감각적인 브랜드 숍과 전시·카페가 어우러진 성수동 대표 공간입니다.' }
+        ],
+        '외식': [
+          { spotName: '소문난 성수 감자탕', category: '한식·감자탕 외식', location: '서울특별시 성동구 연무장길 45', description: '성수동에서 푸짐하고 진한 한식 메뉴로 널리 알려진 대표 식당입니다.' },
+          { spotName: '할머니의 레시피', category: '가정식 외식', location: '서울특별시 성동구 서울숲2길 44-12', description: '서울숲 골목에서 정갈한 한식 식사를 즐길 수 있는 곳입니다.' },
+          { spotName: '성수연방', category: '복합 외식공간', location: '서울특별시 성동구 성수이로14길 14', description: '다양한 다이닝과 디저트 매장이 모여 있어 외식 선택지가 넓습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '서울숲', category: '도심 공원', location: '서울특별시 성동구 뚝섬로 273', description: '넓은 숲길과 산책로가 조성되어 있어 계절을 느끼며 걷기 좋은 대표 공원입니다.' },
+          { spotName: '디뮤지엄', category: '미술관·전시', location: '서울특별시 성동구 왕십리로 83-21', description: '서울숲역 인근에서 감각적인 전시와 문화 여가를 즐길 수 있는 미술관입니다.' },
+          { spotName: 'LCDC SEOUL', category: '문화·팝업 공간', location: '서울특별시 성동구 연무장17길 10', description: '팝업 스토어와 전시, 라운지 공간을 함께 둘러보며 여가를 보내기 좋습니다.' }
+        ],
+        '뷰티': [
+          { spotName: '아모레성수', category: '뷰티 플래그십 공간', location: '서울특별시 성동구 아차산로11길 7', description: '성수동에서 다양한 뷰티 제품을 자유롭게 테스트하고 체험할 수 있는 공간입니다.' },
+          { spotName: '올리브영N 성수', category: '뷰티 혁신매장', location: '서울특별시 성동구 연무장길 133', description: '성수동에서 폭넓은 뷰티·스킨케어·향 제품을 경험할 수 있는 대표 매장입니다.' },
+          { spotName: '올리브영 왕십리역점', category: '뷰티·헬스 스토어', location: '서울특별시 성동구 왕십리로 306', description: '왕십리역 상권에서 일상 뷰티 케어 제품을 간편하게 둘러볼 수 있습니다.' }
+        ]
+      },
+      '동작구': {
+        '카페·디저트': [
+          { spotName: '보라매공원 인근 카페', category: '공원 연계 카페', location: '서울특별시 동작구 여의대방로20길 33', description: '보라매공원 산책 전후에 음료와 디저트로 휴식하기 좋은 곳입니다.' },
+          { spotName: '스타벅스 총신대입구역점', category: '카페·디저트', location: '서울특별시 동작구 동작대로 89', description: '사당·이수 일대에서 차분히 앉아 커피와 디저트를 즐기기 편한 카페입니다.' },
+          { spotName: '흑석동 카페거리', category: '골목 카페 상권', location: '서울특별시 동작구 흑석로', description: '흑석동 일대에서 한강과 가까운 산책 동선과 함께 들르기 좋은 카페들입니다.' }
+        ],
+        '독서': [
+          { spotName: '동작구립도서관', category: '공공도서관', location: '서울특별시 동작구 노량진로 161', description: '노량진 인근에서 조용히 책을 읽고 열람하기 좋은 동작구 대표 도서관입니다.' },
+          { spotName: '동작구립사당솔밭도서관', category: '공공도서관', location: '서울특별시 동작구 사당로2길 99', description: '사당동 일대에서 차분한 분위기로 독서에 집중할 수 있는 도서관입니다.' },
+          { spotName: '동작구립김영삼도서관', category: '공공도서관', location: '서울특별시 동작구 매봉로 15', description: '상도동 일대에서 쾌적한 독서 공간과 자료를 이용할 수 있는 도서관입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '이수역', category: '발달상권', location: '서울특별시 동작구 사당2동', description: '사당·이수 일대에서 패션, 잡화, 생활 매장을 둘러보기 좋은 상권입니다.' },
+          { spotName: '노량진수산시장', category: '수산시장', location: '서울특별시 동작구 노들로 674', description: '다양한 수산물을 직접 보고 고를 수 있는 동작구 대표 시장입니다.' },
+          { spotName: '남성역 1번', category: '골목상권', location: '서울특별시 동작구 사당4동', description: '사당4동 생활권에서 동네 상점과 일상 용품을 가볍게 구경하기 좋습니다.' }
+        ],
+        '외식': [
+          { spotName: '노량진수산시장', category: '수산·외식 시장', location: '서울특별시 동작구 노들로 674', description: '신선한 회와 해산물 메뉴를 현장에서 즐기며 든든한 식사를 할 수 있습니다.' },
+          { spotName: '총신대입구역', category: '외식 상권', location: '서울특별시 동작구 사당2동', description: '다양한 한식, 일식, 캐주얼 식당이 모여 있어 식사 선택지가 다양합니다.' },
+          { spotName: '남성역 1번', category: '골목 외식상권', location: '서울특별시 동작구 사당4동', description: '남성역 골목상권 주변에서 소박하고 맛있는 동네 식사를 즐길 수 있습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '보라매공원', category: '도심 공원', location: '서울특별시 동작구 여의대방로20길 33', description: '넓은 잔디마당과 산책로가 잘 정비되어 있어 가볍게 걷고 쉬기 좋은 공원입니다.' },
+          { spotName: '사육신공원', category: '역사 공원', location: '서울특별시 동작구 노량진로 191', description: '노량진 인근의 조용한 공원으로 한강을 바라보며 차분히 산책하기 좋습니다.' },
+          { spotName: '흑석한강공원 인근 산책로', category: '강변 여가공간', location: '서울특별시 동작구 흑석동', description: '한강변을 따라 걸으며 여유로운 여가 시간을 보내기 좋은 곳입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 이수역점', category: '뷰티·헬스 스토어', location: '서울특별시 동작구 동작대로 85', description: '이수·사당 상권에서 기초·색조 화장품과 케어 제품을 둘러보기 좋습니다.' },
+          { spotName: '올리브영 노량진역점', category: '뷰티·헬스 스토어', location: '서울특별시 동작구 노량진로 176', description: '노량진역 상권에서 일상 뷰티 아이템을 손쉽게 확인할 수 있습니다.' },
+          { spotName: '올리브영 사당역점', category: '뷰티·헬스 스토어', location: '서울특별시 동작구 방배로 278', description: '사당역 인근에서 다양한 스킨케어와 뷰티 제품을 고르기 편합니다.' }
+        ]
+      },
+      '중랑구': {
+        '카페·디저트': [
+          { spotName: '중랑장미공원 카페', category: '공원 연계 휴식공간', location: '서울특별시 중랑구 묵동 375', description: '장미공원과 중랑천 산책 동선과 함께 차나 커피로 휴식하기 좋은 곳입니다.' },
+          { spotName: '스타벅스 상봉역점', category: '카페·디저트', location: '서울특별시 중랑구 망우로 297', description: '상봉역 상권에서 음료와 디저트를 즐기며 가볍게 쉬어가기 좋은 카페입니다.' },
+          { spotName: '면목역 카페거리', category: '골목 카페 상권', location: '서울특별시 중랑구 면목본동', description: '면목동 주변에서 편하게 앉아 커피나 음료를 마시며 머물 수 있는 곳들입니다.' }
+        ],
+        '독서': [
+          { spotName: '중랑구립정보도서관', category: '공공도서관', location: '서울특별시 중랑구 망우로70길 124', description: '상봉·망우 일대에서 차분히 책을 읽고 독서 시간을 갖기 좋은 도서관입니다.' },
+          { spotName: '중랑숲어린이도서관', category: '공공도서관', location: '서울특별시 중랑구 망우로87길 160', description: '망우동 일대에서 조용한 독서 환경을 제공하는 지역 도서관입니다.' },
+          { spotName: '면목정보도서관', category: '공공도서관', location: '서울특별시 중랑구 면목로 238', description: '면목동 상권 인근에서 열람하며 책과 시간을 보내기 좋은 도서관입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '엔터식스 상봉점', category: '패션·쇼핑몰', location: '서울특별시 중랑구 상봉로 131', description: '상봉역 인근에서 패션·잡화·외식 매장을 한 건물에서 둘러보기 좋은 쇼핑몰입니다.' },
+          { spotName: '동부시장', category: '전통시장', location: '서울특별시 중랑구 면목로49길 15', description: '면목동 일대의 대표적인 전통시장으로 먹거리와 생활용품을 구경하기 좋습니다.' },
+          { spotName: '우림시장', category: '전통시장', location: '서울특별시 중랑구 망우로67길 10', description: '상봉·망우 생활권에서 정감 있는 시장 분위기를 느낄 수 있는 곳입니다.' }
+        ],
+        '외식': [
+          { spotName: '동부시장', category: '전통시장 외식', location: '서울특별시 중랑구 면목로49길 15', description: '분식, 전, 족발, 국밥 등 푸짐한 지역 먹거리를 맛볼 수 있는 시장입니다.' },
+          { spotName: '상봉역 4번', category: '외식 상권', location: '서울특별시 중랑구 상봉2동', description: '상봉역 주변에서 다양한 한식·고기·캐주얼 식당을 고르기 좋습니다.' },
+          { spotName: '면목역 2번', category: '골목 외식상권', location: '서울특별시 중랑구 면목본동', description: '면목역 골목상권에서 편안하고 부담 없는 동네 식사를 즐길 수 있습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '중랑장미공원', category: '꽃·산책공원', location: '서울특별시 중랑구 묵동 375', description: '중랑천변을 따라 조성된 공원으로 계절 꽃길과 산책로를 즐기기 좋습니다.' },
+          { spotName: '용마폭포공원', category: '자연·산책공원', location: '서울특별시 중랑구 용마산로 250', description: '용마산 자락의 폭포와 산책로가 어우러져 도심 속에서 기분 전환하기 좋습니다.' },
+          { spotName: '망우역사문화공원', category: '숲길·역사공원', location: '서울특별시 중랑구 망우로70길 124', description: '울창한 숲길을 따라 조용히 걸으며 차분한 여가를 보낼 수 있는 공원입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 상봉역점', category: '뷰티·헬스 스토어', location: '서울특별시 중랑구 망우로 303', description: '상봉역 상권에서 스킨케어와 메이크업 제품을 손쉽게 살펴볼 수 있습니다.' },
+          { spotName: '올리브영 면목역점', category: '뷰티·헬스 스토어', location: '서울특별시 중랑구 면목로 223', description: '면목역 인근에서 일상 뷰티 케어 아이템을 둘러보기 편한 매장입니다.' },
+          { spotName: '올리브영 사가정역점', category: '뷰티·헬스 스토어', location: '서울특별시 중랑구 면목로 352', description: '사가정역 상권에서 데일리 뷰티 제품을 간편하게 확인할 수 있습니다.' }
+        ]
+      },
+      '마포구': {
+        '카페·디저트': [
+          { spotName: '앤트러사이트 서교점', category: '로스터리 카페', location: '서울특별시 마포구 월드컵로12길 11', description: '서교동에서 개성 있는 커피와 함께 차분하게 머물며 휴식하기 좋은 카페입니다.' },
+          { spotName: '테일러커피 연남점', category: '스페셜티 카페', location: '서울특별시 마포구 성미산로 189', description: '연남동 골목에서 시그니처 커피와 함께 여유로운 시간을 보내기 좋은 카페입니다.' },
+          { spotName: '프릳츠 도화점', category: '베이커리·로스터리 카페', location: '서울특별시 마포구 새창로2길 17', description: '한옥 공간에서 빵과 커피를 즐기며 조용히 쉬어가기 좋은 명소입니다.' }
+        ],
+        '독서': [
+          { spotName: '땡스북스', category: '큐레이션 동네서점', location: '서울특별시 마포구 양화로6길 57-6', description: '홍대·서교 일대를 대표하는 독립서점으로 디자인·에세이·인문 도서를 둘러보기 좋습니다.' },
+          { spotName: '책바', category: '독서 공간', location: '서울특별시 마포구 연희로11가길 42', description: '차분한 분위기 속에서 책과 음료를 곁들이며 독서에 몰입할 수 있는 공간입니다.' },
+          { spotName: '경의선책거리', category: '책 테마 산책거리', location: '서울특별시 마포구 와우산로35길', description: '경의선 숲길과 이어진 책 테마 거리로 산책과 책 구경을 함께 즐기기 좋습니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '오브젝트 서교점', category: '소품·편집숍', location: '서울특별시 마포구 와우산로35길 13', description: '문구, 잡화, 패브릭 등 감각적인 소품과 굿즈를 층별로 구경하기 좋은 숍입니다.' },
+          { spotName: '무신사 스탠다드 홍대', category: '패션 플래그십 스토어', location: '서울특별시 마포구 양화로 144', description: '홍대입구역 인근에서 쾌적하게 의류와 패션 아이템을 쇼핑하기 좋습니다.' },
+          { spotName: '망리단길', category: '골목 상점거리', location: '서울특별시 마포구 포은로', description: '소품숍, 빈티지 상점, 식료품점이 골목마다 자리해 산책하며 쇼핑하기 좋습니다.' }
+        ],
+        '외식': [
+          { spotName: '소이연남', category: '아시안·쌀국수 외식', location: '서울특별시 마포구 동교로 267', description: '연남동에서 진한 국물의 쌀국수로 널리 알려진 대표 외식 맛집입니다.' },
+          { spotName: '망원시장', category: '전통시장 외식', location: '서울특별시 마포구 포은로8길 14', description: '닭강정, 고로케, 분식 등 다양한 길거리 먹거리를 즐길 수 있는 인기 시장입니다.' },
+          { spotName: '을밀대 평양냉면 본점', category: '한식·평양냉면 외식', location: '서울특별시 마포구 숭문길 24', description: '대흥역 인근에서 오랜 전통을 이어온 마포구 대표 외식 명소입니다.' }
+        ],
+        '오락·여가': [
+          { spotName: 'KT&G 상상마당 홍대', category: '복합문화예술공간', location: '서울특별시 마포구 어울마당로 65', description: '전시, 독립영화, 디자인 숍이 모여 있어 다채로운 문화 여가를 즐길 수 있습니다.' },
+          { spotName: '경의선숲길', category: '도심 공원·산책로', location: '서울특별시 마포구 연남동', description: '나무 그늘과 산책로가 이어져 가볍게 걷거나 쉬며 기분 전환하기 좋은 공원입니다.' },
+          { spotName: '문화비축기지', category: '복합문화공원', location: '서울특별시 마포구 증산로 87', description: '옛 석유비축기지를 재생한 공간으로 야외 광장과 전시를 함께 둘러보기 좋습니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 홍대타운점', category: '뷰티 플래그십 스토어', location: '서울특별시 마포구 양화로 157', description: '홍대입구역 상권에서 다양한 뷰티·스킨케어·향 제품을 둘러볼 수 있는 대형 매장입니다.' },
+          { spotName: '올리브영 연남점', category: '뷰티·헬스 스토어', location: '서울특별시 마포구 양화로 186', description: '연남동 산책과 연계해 데일리 뷰티 아이템을 손쉽게 확인할 수 있습니다.' },
+          { spotName: '올리브영 망원역점', category: '뷰티·헬스 스토어', location: '서울특별시 마포구 월드컵로 105', description: '망원역 인근에서 기초·색조 화장품과 케어 제품을 간편하게 고르기 좋습니다.' }
+        ]
+      },
+      '광진구': {
+        '카페·디저트': [
+          { spotName: '건대입구 카페거리', category: '카페·디저트 상권', location: '서울특별시 광진구 화양동', description: '건대입구 일대에서 음료와 디저트를 즐기며 모임이나 휴식을 보내기 좋습니다.' },
+          { spotName: '뚝섬한강공원 인근 카페', category: '한강변 휴식공간', location: '서울특별시 광진구 자양동', description: '한강공원 산책과 함께 커피나 음료로 여유로운 시간을 보내기 좋은 곳입니다.' },
+          { spotName: '아차산생태공원 카페', category: '산책 연계 휴식공간', location: '서울특별시 광진구 광장동', description: '아차산 산책 후 가볍게 음료 한 잔으로 휴식하기 알맞은 공간입니다.' }
+        ],
+        '독서': [
+          { spotName: '광진정보도서관', category: '공공도서관', location: '서울특별시 광진구 아차산로 772', description: '광장동 일대에서 차분히 책을 읽고 학습·독서 시간을 보내기 좋은 도서관입니다.' },
+          { spotName: '자양제4동도서관', category: '공공도서관', location: '서울특별시 광진구 뚝섬로35길 45', description: '자양동 주거·상권 밀집 지역에서 조용히 독서하기 편한 지역 도서관입니다.' },
+          { spotName: '군자동도서관', category: '공공도서관', location: '서울특별시 광진구 능동로28길 31', description: '군자동 일대에서 아늑한 분위기로 책과 시간을 보낼 수 있는 도서관입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '커먼그라운드', category: '컨테이너 복합쇼핑공간', location: '서울특별시 광진구 아차산로 200', description: '패션, 소품, 라이프스타일 매장이 모여 있어 개성 있는 쇼핑을 즐길 수 있습니다.' },
+          { spotName: '롯데백화점 건대스타시티점', category: '백화점 쇼핑', location: '서울특별시 광진구 능동로 263', description: '건대입구역 인근에서 패션·잡화·생활 매장을 쾌적하게 둘러볼 수 있습니다.' },
+          { spotName: '건대 로데오거리', category: '상점가', location: '서울특별시 광진구 아차산로', description: '의류, 신발, 소품 매장이 밀집해 활기차게 쇼핑하기 좋은 거리입니다.' }
+        ],
+        '외식': [
+          { spotName: '건대 양꼬치거리', category: '외식 상권', location: '서울특별시 광진구 동일로18길', description: '건대입구를 대표하는 외식 거리로 다양한 양꼬치와 중식 메뉴를 즐길 수 있습니다.' },
+          { spotName: '화양제일시장', category: '전통시장 외식', location: '서울특별시 광진구 동일로24길 45', description: '화양동 일대에서 정감 있는 시장 먹거리와 식당을 만날 수 있는 곳입니다.' },
+          { spotName: '구의역 미가로', category: '외식 상권', location: '서울특별시 광진구 자양1동', description: '구의역 인근에서 한식, 고기, 캐주얼 다이닝을 편하게 선택할 수 있습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '어린이대공원', category: '대규모 공원·여가공간', location: '서울특별시 광진구 능동로 216', description: '산책로, 동물원, 놀이시설과 정원이 어우러져 다채로운 여가를 즐길 수 있습니다.' },
+          { spotName: '뚝섬한강공원', category: '한강 공원', location: '서울특별시 광진구 자양동', description: '한강변을 따라 산책하거나 잔디밭에서 휴식하며 기분을 전환하기 좋습니다.' },
+          { spotName: '아차산', category: '도심 산책·트레킹', location: '서울특별시 광진구 광장동', description: '서울 시내와 한강 조망을 함께 즐기며 가볍게 걷기 좋은 산책 코스입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 건대입구역점', category: '뷰티·헬스 스토어', location: '서울특별시 광진구 아차산로 220', description: '건대입구 상권에서 다양한 스킨케어와 메이크업 제품을 둘러보기 좋습니다.' },
+          { spotName: '올리브영 구의역점', category: '뷰티·헬스 스토어', location: '서울특별시 광진구 자양로 185', description: '구의역 상권에서 일상 뷰티 케어 아이템을 손쉽게 확인할 수 있습니다.' },
+          { spotName: '올리브영 군자역점', category: '뷰티·헬스 스토어', location: '서울특별시 광진구 천호대로 536', description: '군자역 인근에서 데일리 뷰티 제품을 간편하게 고르기 편한 매장입니다.' }
+        ]
+      },
+      '성북구': {
+        '카페·디저트': [
+          { spotName: '성신여대 카페거리', category: '카페·디저트 상권', location: '서울특별시 성북구 동선동', description: '성신여대 일대의 아기자기한 카페와 디저트 공간에서 여유롭게 쉬어가기 좋습니다.' },
+          { spotName: '길상사 인근 찻집·카페', category: '한적한 휴식공간', location: '서울특별시 성북구 선잠로5길 68', description: '조용한 성북동·성북구 일대에서 차분하게 호흡을 고르며 머물기 좋은 곳입니다.' },
+          { spotName: '북악스카이웨이 카페', category: '전망 연계 휴식공간', location: '서울특별시 성북구 성북동', description: '서울 도심 전경을 내려다보며 커피나 음료로 기분 전환하기 좋은 곳입니다.' }
+        ],
+        '독서': [
+          { spotName: '성북구립도서관', category: '공공도서관', location: '서울특별시 성북구 화랑로18길 14', description: '월곡·성북 일대에서 차분히 책을 읽고 독서 시간을 갖기 좋은 공공도서관입니다.' },
+          { spotName: '아리랑도서관', category: '공공도서관', location: '서울특별시 성북구 아리랑로 125', description: '정릉·돈암 일대에서 조용한 열람 환경과 도서를 이용할 수 있는 도서관입니다.' },
+          { spotName: '성신여대 로데오 서점·북카페', category: '독서·문화 공간', location: '서울특별시 성북구 동선동', description: '동선동 상권 인근에서 책과 함께 가벼운 휴식 시간을 보내기 좋습니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '성신여대 로데오거리', category: '패션·소품 상권', location: '서울특별시 성북구 동선동', description: '의류, 액세서리, 소품 매장이 밀집해 활기차게 둘러보기 좋은 성북 대표 상권입니다.' },
+          { spotName: '돈암제일시장', category: '전통시장', location: '서울특별시 성북구 동소문로20길 35', description: '성신여대 인근의 전통시장으로 먹거리와 생활용품을 편하게 구경할 수 있습니다.' },
+          { spotName: '정릉시장', category: '전통시장', location: '서울특별시 성북구 보국문로11길 45', description: '정릉동 일대에서 정감 있는 시장 쇼핑과 구경거리를 즐길 수 있는 곳입니다.' }
+        ],
+        '외식': [
+          { spotName: '성신여대 로데오거리', category: '외식 상권', location: '서울특별시 성북구 동선동', description: '분식, 한식, 양식, 파스타 등 다양한 맛집이 모여 있는 성북구 대표 외식 거리입니다.' },
+          { spotName: '돈암제일시장', category: '전통시장 외식', location: '서울특별시 성북구 동소문로20길 35', description: '시장 골목에서 칼국수, 만두, 분식 등 다채로운 먹거리를 맛볼 수 있습니다.' },
+          { spotName: '한성대입구 외식상권', category: '외식 상권', location: '서울특별시 성북구 삼선동', description: '삼선동·한성대 주변에서 부담 없이 즐길 수 있는 다양한 식당들이 자리합니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '길상사', category: '사찰·산책공간', location: '서울특별시 성북구 선잠로5길 68', description: '울창한 숲과 고즈넉한 전각이 어우러져 마음을 차분히 가라앉히기 좋은 곳입니다.' },
+          { spotName: '북악스카이웨이 팔각정', category: '전망·산책공간', location: '서울특별시 성북구 성북동 330-115', description: '서울 시내와 북한산 능선을 조망하며 시원하게 바람을 쐬기 좋은 여가 명소입니다.' },
+          { spotName: '성북선잠박물관', category: '박물관·전시', location: '서울특별시 성북구 성북로 96', description: '성북동 일대에서 특별한 역사·문화 전시를 차분히 관람할 수 있는 공간입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 성신여대역점', category: '뷰티·헬스 스토어', location: '서울특별시 성북구 동소문로 105', description: '성신여대 상권에서 다양한 뷰티·스킨케어·메이크업 제품을 둘러보기 좋습니다.' },
+          { spotName: '올리브영 길음역점', category: '뷰티·헬스 스토어', location: '서울특별시 성북구 도봉로 23', description: '길음역 상권에서 일상 뷰티 케어 아이템을 손쉽게 확인할 수 있습니다.' },
+          { spotName: '올리브영 한성대입구역점', category: '뷰티·헬스 스토어', location: '서울특별시 성북구 삼선교로 16', description: '한성대입구 인근에서 데일리 뷰티 제품을 간편하게 고르기 편합니다.' }
+        ]
+      },
+      '동대문구': {
+        '카페·디저트': [
+          { spotName: '스타벅스 경동1960점', category: '이색 테마 카페', location: '서울특별시 동대문구 고산자로36길 3', description: '옛 극장 공간을 리모델링한 이색 카페로 독특한 분위기와 커피를 함께 즐길 수 있습니다.' },
+          { spotName: '회기역 카페거리', category: '골목 카페 상권', location: '서울특별시 동대문구 회기동', description: '회기동 일대에서 음료와 디저트를 즐기며 가볍게 쉬어가기 좋은 카페들입니다.' },
+          { spotName: '서울한방진흥센터 찻집', category: '한방·차 휴식공간', location: '서울특별시 동대문구 약령중앙로 26', description: '서울약령시 일대에서 전통 차와 함께 차분히 몸과 마음을 풀기 좋은 공간입니다.' }
+        ],
+        '독서': [
+          { spotName: '동대문구립도서관', category: '공공도서관', location: '서울특별시 동대문구 천호대로4길 33', description: '신설동·용두동 인근에서 조용히 책을 읽고 열람하기 좋은 도서관입니다.' },
+          { spotName: '답십리도서관', category: '공공도서관', location: '서울특별시 동대문구 답십리로 216', description: '답십리 일대에서 차분한 분위기로 독서에 집중할 수 있는 공공도서관입니다.' },
+          { spotName: '휘경어린이도서관', category: '지역 독서공간', location: '서울특별시 동대문구 휘경로 19', description: '휘경동 일대에서 아늑하게 책과 시간을 보낼 수 있는 도서관입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '경동시장', category: '전통·한약재 시장', location: '서울특별시 동대문구 고산자로36길 3', description: '다양한 농산물과 건어물, 한약재, 이색 매장들이 모여 있어 둘러보기 좋습니다.' },
+          { spotName: '청량리전통시장', category: '전통시장', location: '서울특별시 동대문구 왕산로 214', description: '청량리 상권을 대표하는 전통시장으로 먹거리와 생활용품을 구경하기 좋습니다.' },
+          { spotName: '장안1동 상점가', category: '골목상권', location: '서울특별시 동대문구 장안1동', description: '장안동 생활권에서 동네 상점과 일용품을 편하게 둘러볼 수 있는 곳입니다.' }
+        ],
+        '외식': [
+          { spotName: '회기역 파전골목', category: '외식 골목상권', location: '서울특별시 동대문구 회기동', description: '파전과 막걸리, 캐주얼 메뉴로 잘 알려진 동대문구 대표 외식 골목입니다.' },
+          { spotName: '청량리전통시장', category: '전통시장 외식', location: '서울특별시 동대문구 왕산로 214', description: '시장 내부와 골목에서 든든하고 정겨운 한식·분식 메뉴를 즐길 수 있습니다.' },
+          { spotName: '장안1동주민센터 인근 외식가', category: '골목 외식상권', location: '서울특별시 동대문구 장안1동', description: '장안1동 일대에서 다양한 한식·고기·식당 메뉴를 고르기 좋습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '서울한방진흥센터', category: '한방·문화 체험공간', location: '서울특별시 동대문구 약령중앙로 26', description: '족욕 체험과 전시를 통해 바쁜 일상을 잠시 내려놓고 쉬기 좋은 공간입니다.' },
+          { spotName: '중랑천 산책로', category: '하천 산책로', location: '서울특별시 동대문구 휘경동', description: '중랑천변 길을 따라 가볍게 걷거나 달리며 기분 전환을 하기 좋습니다.' },
+          { spotName: '배봉산근린공원', category: '도심 산책공원', location: '서울특별시 동대문구 전농동', description: '숲길을 따라 걸으며 맑은 공기와 함께 여유로운 시간을 보낼 수 있는 공원입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 회기역점', category: '뷰티·헬스 스토어', location: '서울특별시 동대문구 회기로 188', description: '회기역 상권에서 스킨케어와 메이크업 제품을 손쉽게 살펴볼 수 있습니다.' },
+          { spotName: '올리브영 청량리역점', category: '뷰티·헬스 스토어', location: '서울특별시 동대문구 왕산로 205', description: '청량리역 인근에서 일상 뷰티 케어 아이템을 둘러보기 편한 매장입니다.' },
+          { spotName: '올리브영 장안점', category: '뷰티·헬스 스토어', location: '서울특별시 동대문구 답십리로 284', description: '장안·답십리 생활권에서 데일리 뷰티 제품을 간편하게 확인할 수 있습니다.' }
+        ]
+      },
+      '강북구': {
+        '카페·디저트': [
+          { spotName: '북서울꿈의숲 카페', category: '공원 연계 카페', location: '서울특별시 강북구 월계로 173', description: '넓은 공원 풍경과 함께 커피나 음료로 여유롭게 휴식하기 좋은 공간입니다.' },
+          { spotName: '우이동 카페거리', category: '산책 연계 카페', location: '서울특별시 강북구 삼양로173길', description: '북한산·우이동 자락에서 차분한 분위기 속에 음료와 휴식을 즐기기 좋습니다.' },
+          { spotName: '스타벅스 수유역점', category: '카페·디저트', location: '서울특별시 강북구 도봉로 340', description: '수유역 발달상권에서 가볍게 음료와 디저트를 곁들이며 쉬기 편한 카페입니다.' }
+        ],
+        '독서': [
+          { spotName: '강북문화정보도서관', category: '공공도서관', location: '서울특별시 강북구 오현로31길 16', description: '번동·미아 인근에서 차분히 책을 읽고 독서 시간을 갖기 좋은 공공도서관입니다.' },
+          { spotName: '수유동도서관', category: '공공도서관', location: '서울특별시 강북구 한천로139길 45', description: '수유동 일대에서 조용한 열람 환경과 도서를 이용할 수 있는 도서관입니다.' },
+          { spotName: '송중동도서관', category: '공공도서관', location: '서울특별시 강북구 오패산로 72', description: '미아·송중동 일대에서 아늑하게 독서에 집중할 수 있는 지역 도서관입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '수유역', category: '발달상권', location: '서울특별시 강북구 수유3동', description: '강북구 대표 상권으로 패션, 신발, 잡화 매장이 밀집해 구경하기 좋습니다.' },
+          { spotName: '수유전통시장', category: '전통시장', location: '서울특별시 강북구 노해로8길 39', description: '수유역 인근의 활기찬 전통시장으로 먹거리와 생활용품을 둘러보기 좋습니다.' },
+          { spotName: '미아역 8번', category: '골목상권', location: '서울특별시 강북구 미아동', description: '미아역 주변에서 동네 상점과 일상 용품을 가볍게 구경할 수 있습니다.' }
+        ],
+        '외식': [
+          { spotName: '수유역', category: '외식 상권', location: '서울특별시 강북구 수유3동', description: '다양한 한식, 고기, 분식, 다이닝 매장이 모여 있어 식사 선택지가 풍부합니다.' },
+          { spotName: '우이동', category: '외식·산책 상권', location: '서울특별시 강북구 삼양로173길', description: '북한산 자락에서 백반, 닭볶음탕, 한식 등 든든한 외식을 즐기기 좋습니다.' },
+          { spotName: '미아역 8번', category: '골목 외식상권', location: '서울특별시 강북구 미아동', description: '미아동 주변에서 편안하고 부담 없는 동네 식당을 찾기 좋습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '북서울꿈의숲', category: '대규모 공원·여가공간', location: '서울특별시 강북구 월계로 173', description: '잔디광장, 전망대, 산책로가 넓게 펼쳐져 있어 여유롭게 걷고 쉬기 좋은 공원입니다.' },
+          { spotName: '우이동', category: '산책·자연 여가공간', location: '서울특별시 강북구 삼양로173길', description: '계곡과 숲길이 어우러져 자연 속에서 리프레시하기 좋은 여가 공간입니다.' },
+          { spotName: '근현대사기념관', category: '역사·문화 전시공간', location: '서울특별시 강북구 솔밭로 192', description: '우이동 솔밭공원 인근에서 한국 근현대사 전시를 차분히 관람할 수 있습니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 수유역점', category: '뷰티·헬스 스토어', location: '서울특별시 강북구 도봉로 338', description: '수유역 상권에서 스킨케어와 메이크업 제품을 손쉽게 둘러볼 수 있습니다.' },
+          { spotName: '올리브영 미아역점', category: '뷰티·헬스 스토어', location: '서울특별시 강북구 도봉로 214', description: '미아역 상권에서 일상 뷰티 케어 아이템을 간편하게 확인할 수 있습니다.' },
+          { spotName: '올리브영 성신여대미아점', category: '뷰티·헬스 스토어', location: '서울특별시 강북구 도봉로 76', description: '미아사거리 인근에서 다양한 뷰티 제품을 고르기 편한 매장입니다.' }
+        ]
+      },
+      '노원구': {
+        '카페·디저트': [
+          { spotName: '공트럴파크 카페거리', category: '공원 연계 카페', location: '서울특별시 노원구 공릉동', description: '철길 공원 산책로와 함께 커피나 디저트를 즐기며 쉬어가기 좋은 곳입니다.' },
+          { spotName: '기차가 있는 풍경', category: '테마 카페', location: '서울특별시 노원구 화랑로 608', description: '화랑대 철도공원 인근에서 독특한 분위기로 음료와 휴식을 즐길 수 있습니다.' },
+          { spotName: '노원역 카페거리', category: '카페·디저트 상권', location: '서울특별시 노원구 상계2동', description: '노원역 주변에서 가볍게 커피와 디저트를 즐기며 머물기 좋은 카페들입니다.' }
+        ],
+        '독서': [
+          { spotName: '노원정보도서관', category: '공공도서관', location: '서울특별시 노원구 중계로 147', description: '중계·노원 일대에서 조용히 책을 읽고 독서 시간을 갖기 좋은 도서관입니다.' },
+          { spotName: '공릉청소년문화정보센터', category: '독서·문화 공간', location: '서울특별시 노원구 동일로 1393', description: '공릉동 일대에서 차분하게 책과 공간을 이용할 수 있는 문화정보센터입니다.' },
+          { spotName: '월계문화정보도서관', category: '공공도서관', location: '서울특별시 노원구 초안산로2길 40', description: '월계동 일대에서 쾌적한 열람 환경과 도서를 제공하는 도서관입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '롯데백화점 노원점', category: '백화점 쇼핑', location: '서울특별시 노원구 동일로 1414', description: '노원역 상권을 대표하는 백화점으로 패션·잡화·리빙 쇼핑을 즐기기 좋습니다.' },
+          { spotName: '노원 문화의거리', category: '상점가', location: '서울특별시 노원구 상계2동', description: '의류, 신발, 소품 매장이 모여 있어 활기차게 구경하기 좋은 거리입니다.' },
+          { spotName: '공릉동 도깨비시장', category: '전통시장', location: '서울특별시 노원구 동일로180길 23', description: '공릉동 일대의 활기찬 시장으로 생활용품과 먹거리를 둘러보기 좋습니다.' }
+        ],
+        '외식': [
+          { spotName: '공릉동 국수거리', category: '외식 골목상권', location: '서울특별시 노원구 공릉1동', description: '다양한 국수와 한식 메뉴를 합리적이고 든든하게 즐길 수 있는 대표 외식 거리입니다.' },
+          { spotName: '노원 문화의거리', category: '외식 상권', location: '서울특별시 노원구 상계2동', description: '한식, 고기, 분식, 캐주얼 식당이 모여 있어 식사 선택지가 다양합니다.' },
+          { spotName: '공릉동 도깨비시장', category: '전통시장 외식', location: '서울특별시 노원구 동일로180길 23', description: '시장 골목에서 분식, 전, 반찬 등 정겨운 먹거리를 맛볼 수 있습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '화랑대 철도공원', category: '테마·산책공원', location: '서울특별시 노원구 화랑로 608', description: '전시 열차와 산책로가 조성되어 있어 가볍게 걷고 구경하기 좋은 여가 공간입니다.' },
+          { spotName: '북서울미술관', category: '미술관·공원', location: '서울특별시 노원구 동일로 1238', description: '중랑천변에서 미술 전시 관람과 공원 산책을 함께 즐길 수 있는 문화공간입니다.' },
+          { spotName: '불암산 나비정원', category: '생태·산책공간', location: '서울특별시 노원구 중계본동', description: '불암산 자락에서 나비와 식물을 관찰하며 차분한 여가를 보내기 좋습니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 노원역점', category: '뷰티·헬스 스토어', location: '서울특별시 노원구 동일로 1409', description: '노원역 상권에서 스킨케어와 메이크업 제품을 둘러보기 좋은 중심 매장입니다.' },
+          { spotName: '올리브영 공릉역점', category: '뷰티·헬스 스토어', location: '서울특별시 노원구 동일로 1076', description: '공릉역 인근에서 일상 뷰티 케어 아이템을 손쉽게 확인할 수 있습니다.' },
+          { spotName: '올리브영 중계은행사거리점', category: '뷰티·헬스 스토어', location: '서울특별시 노원구 한글비석로 237', description: '중계동 상권에서 데일리 뷰티 제품을 간편하게 고르기 편한 곳입니다.' }
+        ]
+      },
+      '서대문구': {
+        '카페·디저트': [
+          { spotName: '매뉴팩트 커피 연희본점', category: '로스터리 카페', location: '서울특별시 서대문구 연희로11길 46', description: '연희동 골목에서 깔끔한 커피와 함께 차분히 머물기 좋은 스페셜티 카페입니다.' },
+          { spotName: '프로토콜 로스터스', category: '로스터리 카페', location: '서울특별시 서대문구 연희로 93', description: '연희동 상권에서 개성 있는 원두 커피를 즐길 수 있는 카페입니다.' },
+          { spotName: '독수리다방', category: '클래식 카페', location: '서울특별시 서대문구 연세로 25', description: '신촌 일대에서 오래된 감성과 함께 커피·음료로 쉬어가기 좋은 곳입니다.' }
+        ],
+        '독서': [
+          { spotName: '연희문학창작촌', category: '문학·독서 공간', location: '서울특별시 서대문구 연희로 112', description: '문학 관련 프로그램과 전시·도서 공간을 접할 수 있는 연희동 문화거점입니다.' },
+          { spotName: '유어마인드', category: '독립출판 서점', location: '서울특별시 서대문구 와우산로29길 62', description: '독립출판물과 아트북을 큐레이션한 공간으로 책과 창작 문화를 만나기 좋습니다.' },
+          { spotName: '밤의서점', category: '독립서점', location: '서울특별시 서대문구 연희로 62', description: '연희동에서 차분한 분위기로 큐레이션 도서를 둘러볼 수 있는 서점입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '현대백화점 신촌점', category: '백화점 쇼핑', location: '서울특별시 서대문구 신촌로 83', description: '신촌역 인근에서 패션, 리빙, 식품관까지 쾌적하게 쇼핑할 수 있는 백화점입니다.' },
+          { spotName: '연희동', category: '골목·리빙 상점거리', location: '서울특별시 서대문구 연희로', description: '소품숍, 꽃집, 의류 매장이 골목마다 이어져 산책하며 구경하기 좋습니다.' },
+          { spotName: '이화여대', category: '캠퍼스·상점거리', location: '서울특별시 서대문구 이화여대길 52', description: '이대 일대의 조용한 골목 상점과 산책 동선을 함께 둘러보기 좋습니다.' }
+        ],
+        '외식': [
+          { spotName: '연희동', category: '외식 상권', location: '서울특별시 서대문구 연희로', description: '중식, 이탈리안, 한식 등 개성 있는 식당들이 모여 있어 외식하기 좋은 곳입니다.' },
+          { spotName: '신촌 황소곱창', category: '구이·외식', location: '서울특별시 서대문구 연세로 25', description: '신촌 상권에서 든든한 저녁 식사로 널리 알려진 외식 명소입니다.' },
+          { spotName: '영천시장', category: '전통시장 외식', location: '서울특별시 서대문구 통일로 284-10', description: '독립문·영천 일대에서 꽈배기, 닭강정, 반찬 등 시장 먹거리를 즐길 수 있습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '서대문형무소역사관', category: '역사·전시공간', location: '서울특별시 서대문구 통일로 251', description: '독립문 인근에서 근현대 역사 전시와 야외 공간을 차분히 둘러볼 수 있습니다.' },
+          { spotName: '안산자락길', category: '도심 숲길·산책로', location: '서울특별시 서대문구 연희동', description: '순환형 숲길이 잘 조성되어 있어 무리 없이 걸으며 리프레시하기 좋은 코스입니다.' },
+          { spotName: '연세로', category: '도심 산책·문화거리', location: '서울특별시 서대문구 신촌동', description: '신촌 중심 거리를 따라 걸으며 다양한 문화·여가 공간을 접할 수 있습니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 신촌점', category: '뷰티·헬스 스토어', location: '서울특별시 서대문구 연세로 12', description: '신촌 상권에서 다양한 스킨케어와 메이크업 제품을 둘러보기 좋은 매장입니다.' },
+          { spotName: '올리브영 이대역점', category: '뷰티·헬스 스토어', location: '서울특별시 서대문구 이화여대길 59', description: '이대역 인근에서 기초·색조 화장품과 케어 아이템을 살펴보기 편합니다.' },
+          { spotName: '현대백화점 신촌점', category: '뷰티 쇼핑 공간', location: '서울특별시 서대문구 신촌로 83', description: '백화점 내 뷰티 매장에서 다양한 스킨케어와 향수 브랜드를 만날 수 있습니다.' }
+        ]
+      },
+      '강동구': {
+        '카페·디저트': [
+          { spotName: '강풀만화거리 카페', category: '골목 카페 상권', location: '서울특별시 강동구 성내2동', description: '벽화 골목 산책과 함께 커피나 차로 여유로운 시간을 보내기 좋은 곳들입니다.' },
+          { spotName: '광나루한강공원 인근 카페', category: '한강변 휴식공간', location: '서울특별시 강동구 천호동', description: '한강공원 산책 동선과 함께 음료로 잠시 쉬어가기 좋은 곳입니다.' },
+          { spotName: '길동역 카페거리', category: '골목 카페 상권', location: '서울특별시 강동구 길동', description: '길동 주변에서 가볍게 커피나 디저트를 즐기며 머물 수 있는 카페들입니다.' }
+        ],
+        '독서': [
+          { spotName: '강동구립해공도서관', category: '공공도서관', location: '서울특별시 강동구 양재대로 1618', description: '길동·둔촌 일대에서 차분히 책을 읽고 독서 시간을 갖기 좋은 도서관입니다.' },
+          { spotName: '강동구립천호도서관', category: '공공도서관', location: '서울특별시 강동구 구천면로 425', description: '천호동 일대에서 조용한 열람 환경과 도서를 이용할 수 있는 공공도서관입니다.' },
+          { spotName: '성내도서관', category: '공공도서관', location: '서울특별시 강동구 성안로19길 11', description: '성내동 일대에서 아늑하게 독서에 집중할 수 있는 지역 도서관입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '현대백화점 천호점', category: '백화점 쇼핑', location: '서울특별시 강동구 천호대로 1005', description: '천호역 인근에서 패션, 리빙, 식품관까지 한 번에 둘러보기 좋은 백화점입니다.' },
+          { spotName: '천호로데오거리', category: '상점가', location: '서울특별시 강동구 천호대로157길', description: '의류, 신발, 잡화 매장이 밀집해 활기차게 쇼핑하기 좋은 거리입니다.' },
+          { spotName: '암사종합시장', category: '전통시장', location: '서울특별시 강동구 상암로 11', description: '암사역 주변의 전통시장으로 먹거리와 생활용품을 편하게 구경할 수 있습니다.' }
+        ],
+        '외식': [
+          { spotName: '길동역', category: '외식 상권', location: '서울특별시 강동구 길동', description: '다양한 한식, 고기, 캐주얼 식당이 모여 있어 식사 선택지가 풍부합니다.' },
+          { spotName: '천호로데오거리', category: '외식 상권', location: '서울특별시 강동구 천호대로157길', description: '천호 상권에서 골라 먹기 좋은 다양한 맛집과 식당들이 자리합니다.' },
+          { spotName: '암사종합시장', category: '전통시장 외식', location: '서울특별시 강동구 상암로 11', description: '시장 골목에서 분식, 전, 한식 등 정겨운 지역 먹거리를 즐길 수 있습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '강풀만화거리', category: '벽화·골목 여가공간', location: '서울특별시 강동구 성내2동', description: '만화 스토리 벽화를 따라 걸으며 산책과 사진 찍기를 즐기기 좋은 골목입니다.' },
+          { spotName: '광나루한강공원', category: '한강 공원', location: '서울특별시 강동구 선사로 83-139', description: '한강변 산책로와 자전거길을 따라 여유로운 여가 시간을 보내기 좋습니다.' },
+          { spotName: '일자산허브천문공원', category: '자연·산책공원', location: '서울특별시 강동구 둔촌동', description: '허브 정원과 숲길이 어우러져 차분하게 걸으며 기분 전환하기 좋은 공원입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 천호로데오점', category: '뷰티·헬스 스토어', location: '서울특별시 강동구 천호대로157길 18', description: '천호 상권에서 다양한 스킨케어와 메이크업 제품을 둘러보기 좋은 매장입니다.' },
+          { spotName: '올리브영 길동역점', category: '뷰티·헬스 스토어', location: '서울특별시 강동구 양재대로 1478', description: '길동역 인근에서 일상 뷰티 케어 아이템을 손쉽게 확인할 수 있습니다.' },
+          { spotName: '올리브영 암사역점', category: '뷰티·헬스 스토어', location: '서울특별시 강동구 고덕로 61', description: '암사역 상권에서 데일리 뷰티 제품을 간편하게 고르기 편한 곳입니다.' }
+        ]
+      },
+      '관악구': {
+        '카페·디저트': [
+          { spotName: '샤로수길', category: '카페·디저트 골목상권', location: '서울특별시 관악구 낙성대동', description: '감각적인 카페와 디저트 매장이 모여 있어 여유롭게 시간을 보내기 좋은 거리입니다.' },
+          { spotName: '도림천 카페거리', category: '하천변 카페', location: '서울특별시 관악구 신림동', description: '도림천 산책로 주변에서 음료 한 잔과 함께 차분히 쉬어가기 좋습니다.' },
+          { spotName: '서울대입구역 카페거리', category: '카페·디저트 상권', location: '서울특별시 관악구 청룡동', description: '서울대입구역 일대에서 커피나 디저트를 즐기며 머물기 좋은 카페들입니다.' }
+        ],
+        '독서': [
+          { spotName: '서울대학교 중앙도서관', category: '대학 도서관', location: '서울특별시 관악구 관악로 1', description: '관악산 자락 캠퍼스 내에서 넓고 차분한 독서·열람 분위기를 접할 수 있습니다.' },
+          { spotName: '관악중앙도서관', category: '공공도서관', location: '서울특별시 관악구 신림로길 88', description: '신림·관악 일대에서 조용히 책을 읽고 독서 시간을 갖기 좋은 도서관입니다.' },
+          { spotName: '낙성대공원 인근 북카페·독서공간', category: '휴식·독서 공간', location: '서울특별시 관악구 낙성대동', description: '낙성대공원 산책과 함께 차분한 휴식 시간을 보내기 좋은 일대입니다.' }
+        ],
+        '쇼핑': [
+          { spotName: '타임스트림 신림', category: '복합쇼핑몰', location: '서울특별시 관악구 신림로 330', description: '신림역과 연결된 쇼핑몰로 패션, 잡화, 영화·문화 매장을 편리하게 이용합니다.' },
+          { spotName: '샤로수길', category: '소품·상점거리', location: '서울특별시 관악구 낙성대동', description: '개성 있는 소품숍과 라이프스타일 매장이 모여 있어 구경하는 재미가 있습니다.' },
+          { spotName: '신원시장', category: '전통시장', location: '서울특별시 관악구 신림로59길 14', description: '신림역 인근의 전통시장으로 먹거리와 생활용품을 둘러보기 좋습니다.' }
+        ],
+        '외식': [
+          { spotName: '샤로수길', category: '외식 상권', location: '서울특별시 관악구 낙성대동', description: '다양한 국적의 다이닝과 개성 있는 맛집들이 모여 있는 관악구 대표 외식 거리입니다.' },
+          { spotName: '신림동 순대타운', category: '한식·순대 외식', location: '서울특별시 관악구 신림로59길 14', description: '신림 상권을 대표하는 명소로 백순대볶음 등 든든한 먹거리를 즐길 수 있습니다.' },
+          { spotName: '서울대입구역', category: '외식 상권', location: '서울특별시 관악구 청룡동', description: '혼밥부터 모임 식사까지 폭넓게 선택할 수 있는 식당들이 모여 있습니다.' }
+        ],
+        '오락·여가': [
+          { spotName: '관악산공원', category: '산·숲길 여가공간', location: '서울특별시 관악구 관악로 149', description: '숲길 산책과 트레킹을 통해 활력을 되찾기 좋은 관악구 대표 여가 공간입니다.' },
+          { spotName: '도림천', category: '하천 산책로', location: '서울특별시 관악구 신림동', description: '천변 산책로를 따라 가볍게 걸으며 여유로운 시간을 보내기 좋습니다.' },
+          { spotName: '서울대학교미술관', category: '미술관·전시', location: '서울특별시 관악구 관악로 1', description: '현대미술 전시를 차분히 감상하며 문화 여가를 즐길 수 있는 공간입니다.' }
+        ],
+        '뷰티': [
+          { spotName: '올리브영 신림역점', category: '뷰티·헬스 스토어', location: '서울특별시 관악구 신림로 322', description: '신림역 상권에서 스킨케어와 메이크업 제품을 둘러보기 좋은 중심 매장입니다.' },
+          { spotName: '올리브영 서울대입구역점', category: '뷰티·헬스 스토어', location: '서울특별시 관악구 남부순환로 1812', description: '서울대입구역 인근에서 일상 뷰티 케어 아이템을 손쉽게 확인할 수 있습니다.' },
+          { spotName: '올리브영 샤로수길점', category: '뷰티·헬스 스토어', location: '서울특별시 관악구 관악로14길 51', description: '샤로수길 산책과 연계해 데일리 뷰티 제품을 간편하게 고르기 편합니다.' }
+        ]
+      }
+    };
+
+    function getRealFamousPlacesForDistrict(d, activity) {
+      const normalizedActivity =
+        activity === '카페·휴식'
+          ? '카페·디저트'
+          : activity === '문화·여가'
+          ? '오락·여가'
+          : activity;
+
+      const districtMap = DISTRICT_ACTIVITY_VENUES[d.district];
+      if (districtMap && Array.isArray(districtMap[normalizedActivity]) && districtMap[normalizedActivity].length > 0) {
+        return districtMap[normalizedActivity].slice(0, 3);
+      }
+
+      const spotPool = d.spots || [];
+      return [0, 1, 2].map((idx) => {
+        const refSpot = spotPool[idx % Math.max(spotPool.length, 1)] || { name: d.district, dong: d.district };
+        return {
+          spotName: refSpot.name,
+          category: `${normalizedActivity} · ${d.district} 상권`,
+          location: `서울특별시 ${d.district} ${refSpot.dong}`,
+          description: `${d.district} ${refSpot.dong} 일대에서 '${normalizedActivity}' 활동과 '${d.type}' 상권 분위기에 맞춰 방문하기 좋은 곳입니다.`
+        };
+      });
+    }
+
+    async function callGeminiAutonomousJudge(candidates, userInputs) {
+      const top3Summary = candidates.slice(0, 3).map((c, idx) => ({
+        rank: idx + 1,
+        district: c.district,
+        percentileType: c.type,
+        percentile: c.percentile,
+        densityIndex: c.density,
+        marketCount: c.marketCount,
+        totalPop: c.totalPop,
+        youthRatio: c.youthRatio,
+        selectedActivity: c.activityLabel,
+        selectedActivitySharePercent: c.activityShare,
+        allCategorySharesPercent: c.exactRatios,
+        hourlyNormalizedTimePop: c.hourlyTimePop,
+        lowestTimeSlot: c.lowestSlot,
+        subCommercialAreas: c.spots.map((s) => `${s.name}(${s.dong}, ${s.category})`)
+      }));
+
+      const systemInstruction = `당신은 서울시 공공데이터 기반 개인 맞춤형 여가 플래너 'Social Battery'의 AI 추론 엔진입니다.
+추천 알고리즘은 이미 [1단계: 사용자 소셜 배터리 백분위 구간(여유형 1~33% / 균형형 34~67% / 활기형 68~100%) 1차 필터링]과 [2단계: 선택한 활동의 추정매출 건수 비중(%) 내림차순 2차 정렬]을 통해 TOP 3 자치구를 도출했습니다.
+
+[필수 출력 규칙 - 절대 준수]
+1. 제공된 서울시 공공데이터 수치와 사용자 입력값만을 근거로 작성하며, 제공되지 않은 수치를 임의로 생성하지 마세요.
+2. 유동인구 지표를 '실시간 혼잡도'나 '실제 체감 혼잡도'로 단정하지 말고, 집계 기반 참고 지표로 서술하세요.
+3. reason(추천 이유 및 상권 분위기 리포트)에는 반드시 두 가지 요소를 모두 포함하세요:
+   - [추천 근거]: 1차 백분위 구간 필터링 결과, 2차 선택한 활동의 소비 비중(%)과 서울시 평균 대비 특성
+   - [상권 전체 분위기]: 해당 자치구의 주력 소비 업종, 2030 청년 비중, 면적당 유동인구 지표가 만들어내는 전반적인 상권 분위기 및 시간당 유동인구 흐름
+4. placeRecommendations의 3곳은 추상적인 테마명이 아니라, 해당 자치구 내에 **실제로 존재하는 유명한 장소, 서점, 카페, 미술관, 공원, 시장, 브랜드 업체명**과 정확한 도로명/행정동 위치를 추천해야 합니다. 또한 **spotName에는 지도 검색이 바로 가능하도록 '·', '&', '(괄호 설명)', '인근', '일대' 등의 부연 수식어를 절대 붙이지 말고 단일 고유 장소명·상호명만 작성하세요.** (예: '교보문고 광화문점', '성수동 스틸북스', '서울숲 지혜의숲')`;
+
+      const userPrompt = JSON.stringify({
+        userInputs,
+        top3FilteredAndSortedDistricts: top3Summary,
+        requiredJsonSchema: {
+          selectedDistrict: "TOP 3 중 최종 선택한 자치구명 (예: 영등포구)",
+          themeTitle: "맞춤형 외출 테마명 (15자 이내)",
+          hashtags: ["#해시태그1", "#해시태그2", "#해시태그3"],
+          recommendedTimeWindow: "추천 방문 시간대 (예: 17:00~20:00)",
+          reason: "[추천 근거]와 [상권 전체 분위기]를 모두 포함한 3~4문장의 분석 리포트",
+          placeRecommendations: [
+            {
+              spotName: "지도 검색 가능한 단일 고유 장소명·상호명 (수식어 금지)",
+              category: "업종/공간 유형",
+              location: "서울특별시 자치구 도로명주소 또는 행정동",
+              description: "이 장소를 추천하는 이유 (1~2문장)"
+            }
+          ]
+        }
+      });
+
+      const payload = {
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          temperature: 0.4,
+          responseMimeType: 'application/json'
+        }
+      };
+
+      const res = await fetch(GEMINI_PROXY_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText.slice(0, 140)}`);
+      }
+
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) throw new Error('응답 본문이 비어 있습니다.');
+
+      const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+      return JSON.parse(cleaned);
+    }
+
+    function buildDeterministicFallback(d) {
+      const avgAllSeoulShare = Number(
+        (
+          SEOUL_DISTRICT_DATA.reduce((acc, item) => {
+            const r = getIndustryRatios(item).exact;
+            const key = (ACTIVITY_TO_INDUSTRY[state.activity] || ACTIVITY_TO_INDUSTRY['카페·디저트']).key;
+            return acc + (r[key] ?? 0);
+          }, 0) / SEOUL_DISTRICT_DATA.length
+        ).toFixed(1)
+      );
+
+      const comparePhrase =
+        d.activityShare >= avgAllSeoulShare
+          ? `서울시 25개 자치구 평균(${avgAllSeoulShare}%)보다 높은 수준이며`
+          : `서울시 25개 자치구 평균(${avgAllSeoulShare}%) 대비 소폭 낮지만`;
+
+      const slotMeta = TIME_SLOT_META[state.timeSlot] || TIME_SLOT_META['오후'];
+      const lowestMeta = TIME_SLOT_META[d.lowestSlot] || TIME_SLOT_META['밤'];
+
+      const sortedCats = Object.entries(d.exactRatios).sort((a, b) => b[1] - a[1]);
+      const topCatNameMap = {
+        카페디저트: '카페·디저트',
+        독서: '독서',
+        쇼핑: '쇼핑',
+        외식: '외식',
+        오락여가: '오락·여가',
+        뷰티: '뷰티'
+      };
+      const topCatLabel = topCatNameMap[sortedCats[0][0]] || sortedCats[0][0];
+      const topCatPct = sortedCats[0][1];
+
+      const vibeByType = {
+        '여유형': '전체적으로 유동인구 밀도가 낮아 차분하고 여유로운 로컬 산책 및 휴식 분위기를 띱니다.',
+        '균형형': '과도하게 붐비지 않으면서도 상권 활력이 살아 있는 균형 잡힌 분위기를 보여줍니다.',
+        '활기형': '풍부한 유동인구와 다양한 트렌드 매장이 밀집해 역동적이고 활기찬 도심 분위기를 형성하고 있습니다.'
+      };
+
+      const reason = `[추천 근거] 소셜 배터리 ${state.battery}%에 맞춰 ${d.filterRangeText}('${d.type}') 자치구 ${d.filteredCount}곳을 1차 선별하고, '${state.activity}' 소비 비중순으로 정렬한 결과 ${d.district}가 도출되었습니다. ${d.district}의 ${state.activity} 관련 소비 비중은 ${d.activityShare}%로 ${comparePhrase}, 1차 필터링된 '${d.type}' 구간 내에서는 상위권에 해당합니다.\n[상권 전체 분위기] ${d.district}는 6개 활동 소비 중 ${topCatLabel}(${topCatPct}%) 비중이 두드러지며, 2030 청년 유동 비율(${d.youthRatio}%)과 지역 상권 수요가 어우러져 ${vibeByType[d.type]} 희망하신 ${slotMeta.label} 구간의 시간당 평균 유동인구 지표는 약 ${Math.round(d.slotHourly / 10000).toLocaleString()}만/시간이며, 하루 중 상대적으로 유동인구 지표가 낮은 시간대는 ${lowestMeta.label}입니다.`;
+
+      const themeByType = {
+        '여유형': `${d.district} 차분한 충전 데이`,
+        '균형형': `${d.district} 균형 잡힌 기분 전환`,
+        '활기형': `${d.district} 활기찬 트렌드 탐색`
+      };
+
+      const hashtags = [
+        `#${d.type}`,
+        `#${state.activity.replace(/[·\s]+/g, '')}`,
+        `#${d.spots[0]?.name || d.district}`
+      ];
+
+      const defaultTimeMap = {
+        '오전': '09:00~11:00',
+        '점심': '11:30~14:00',
+        '오후': '14:00~17:00',
+        '저녁': '17:30~20:30',
+        '밤': '21:00~23:00'
+      };
+
+      return {
+        selectedDistrict: d.district,
+        themeTitle: themeByType[d.type] || `${d.district} 맞춤 여가 코스`,
+        hashtags,
+        recommendedTimeWindow: defaultTimeMap[state.timeSlot] || '14:00~17:00',
+        reason,
+        placeRecommendations: getRealFamousPlacesForDistrict(d, state.activity)
+      };
+    }
+
+    // =========================================================================
+    // 5. UI RENDERING & EVENT HANDLERS (Classic Visual Styles)
+    // =========================================================================
+    function initFormControls() {
+      const actEl = document.getElementById('activity-options');
+      actEl.innerHTML = ACTIVITIES.map((act) => {
+        const active = state.activity === act.id;
+        return `
+          <button
+            type="button"
+            onclick="selectActivity('${act.id}')"
+            class="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-full border text-left text-xs sm:text-[13px] transition-all ${
+              active
+                ? 'border-[#1B3B2B] bg-[#F2F6F3] text-gray-900 font-bold shadow-2xs'
+                : 'border-gray-200 bg-white text-gray-700 font-medium hover:bg-gray-50'
+            }"
+          >
+            <span class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+              active ? 'border-[#1B3B2B] bg-[#1B3B2B]' : 'border-gray-300 bg-white'
+            }">
+              ${active ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
+            </span>
+            <span class="truncate">${act.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      const timeEl = document.getElementById('timeslot-options');
+      timeEl.innerHTML = Object.keys(TIME_SLOT_META).map((slot) => {
+        const active = state.timeSlot === slot;
+        return `
+          <button
+            type="button"
+            onclick="selectTimeSlot('${slot}')"
+            class="py-2.5 px-1 rounded-full border text-xs font-bold transition-all ${
+              active
+                ? 'border-[#1B3B2B] bg-[#1B3B2B] text-white'
+                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+            }"
+          >
+            ${slot}
+          </button>
+        `;
+      }).join('');
+
+      const durEl = document.getElementById('duration-options');
+      durEl.innerHTML = ['2시간', '3시간', '4시간 이상'].map((dur) => {
+        const active = state.duration === dur;
+        return `
+          <button
+            type="button"
+            onclick="selectDuration('${dur}')"
+            class="py-2.5 px-1.5 rounded-full border text-xs font-bold transition-all ${
+              active
+                ? 'border-[#1B3B2B] bg-[#1B3B2B] text-white'
+                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+            }"
+          >
+            ${dur}
+          </button>
+        `;
+      }).join('');
+
+      renderActivityMemoPresets();
+    }
+
+    function renderActivityMemoPresets() {
+      const preset = ACTIVITY_MEMO_PRESETS[state.activity] || ACTIVITY_MEMO_PRESETS['카페·디저트'];
+      const inputEl = document.getElementById('user-memo-input');
+      const chipsEl = document.getElementById('memo-preset-chips');
+
+      if (inputEl) inputEl.placeholder = preset.placeholder;
+      if (chipsEl) {
+        chipsEl.innerHTML = preset.chips
+          .map(
+            (chip) => `
+            <button
+              type="button"
+              onclick="applyMemoChip('${chip.text.replace(/'/g, "\\'")}')"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F3F5F4] hover:bg-[#E6EDE8] text-gray-600 hover:text-[#1B3B2B] transition-colors"
+            >
+              ${chip.tag}
+            </button>
+          `
+          )
+          .join('');
+      }
+    }
+
+    function applyMemoChip(text) {
+      state.userMemo = text;
+      const inputEl = document.getElementById('user-memo-input');
+      if (inputEl) inputEl.value = text;
+    }
+
+    function handleBatteryChange(val) {
+      state.battery = Number(val);
+      const seg = getBatteryPercentileSegment(state.battery);
+
+      document.getElementById('battery-value-text').textContent = `${state.battery}%`;
+      document.getElementById('battery-desc-text').textContent = seg.desc;
+
+      const badgeEl = document.getElementById('cluster-badge');
+      const fill = document.getElementById('battery-bar-fill');
+      fill.style.width = `${Math.max(state.battery, 4)}%`;
+
+      if (state.battery <= 33) {
+        fill.style.backgroundColor = '#EF4444';
+        badgeEl.className = 'inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#FEF2F2] text-[#DC2626] shrink-0';
+        badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#DC2626]"></span>여유형 · RELAX`;
+      } else if (state.battery <= 67) {
+        fill.style.backgroundColor = '#3B82F6';
+        badgeEl.className = 'inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#EFF6FF] text-[#2563EB] shrink-0';
+        badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#2563EB]"></span>균형형 · BALANCE`;
+      } else {
+        fill.style.backgroundColor = '#22C55E';
+        badgeEl.className = 'inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#F0FDF4] text-[#16A34A] shrink-0';
+        badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#16A34A]"></span>활기형 · ACTIVE`;
+      }
+    }
+
+    function selectActivity(act) {
+      state.activity = act;
+      initFormControls();
+    }
+
+    function selectTimeSlot(slot) {
+      state.timeSlot = slot;
+      initFormControls();
+    }
+
+    function selectDuration(dur) {
+      state.duration = dur;
+      initFormControls();
+    }
+
+    function selectCandidateIndex(idx) {
+      if (!state.candidates[idx]) return;
+      state.selectedIndex = idx;
+      const chosenDistrict = state.candidates[idx];
+      state.aiResponse = {
+        ...buildDeterministicFallback(chosenDistrict),
+        placeRecommendations: getRealFamousPlacesForDistrict(chosenDistrict, state.activity)
+      };
+      renderRecommendationView(false);
+    }
+
+    async function runRecommendation(useGeminiApi = true) {
+      const btn = document.getElementById('recommend-btn');
+      const btnText = document.getElementById('recommend-btn-text');
+
+      const ranked = scoreDistricts(state.battery, state.activity, state.timeSlot);
+      state.candidates = ranked;
+      state.selectedIndex = 0;
+
+      const top1 = ranked[0];
+      const top3Names = ranked
+        .slice(0, 3)
+        .map((c, i) => `${i + 1}위 ${c.district}(${c.activityShare}%)`)
+        .join(', ');
+
+      document.getElementById('quant-log').textContent =
+        `[1차 필터] 배터리 ${state.battery}% → ${top1.filterRangeText}('${top1.type}') ${top1.filteredCount}개 자치구 선별 → [2차 정렬] '${state.activity}' 소비 비중순 정렬 결과: ${top3Names}`;
+
+      if (!useGeminiApi) {
+        state.aiResponse = buildDeterministicFallback(top1);
+        renderRecommendationView(false);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.classList.add('opacity-75');
+      btnText.textContent = 'Gemini AI가 최적 상권과 실제 명소를 분석 중...';
+
+      try {
+        const aiResult = await callGeminiAutonomousJudge(ranked, {
+          battery: state.battery,
+          activity: state.activity,
+          timeSlot: state.timeSlot,
+          duration: state.duration,
+          memo: state.userMemo
+        });
+
+        const matchedIdx = ranked
+          .slice(0, 3)
+          .findIndex((c) => c.district === aiResult.selectedDistrict);
+        if (matchedIdx >= 0) {
+          state.selectedIndex = matchedIdx;
+        }
+
+        const chosenDistrictObj = ranked[state.selectedIndex] || top1;
+        if (!Array.isArray(aiResult.placeRecommendations) || aiResult.placeRecommendations.length === 0) {
+          aiResult.placeRecommendations = getRealFamousPlacesForDistrict(chosenDistrictObj, state.activity);
+        }
+
+        state.aiResponse = aiResult;
+        document.getElementById('ai-log').textContent =
+          `Gemini 3.5 Flash-Lite 추론 완료: TOP 3 후보 중 '${chosenDistrictObj.district}' 선정 및 실제 유명 장소 3곳 매칭 완료.`;
+        renderRecommendationView(true);
+      } catch (err) {
+        console.warn('Gemini fallback triggered:', err);
+        state.aiResponse = buildDeterministicFallback(top1);
+        document.getElementById('ai-log').textContent =
+          `공공데이터 정량 엔진 자동 전환 (${err.message})`;
+        renderRecommendationView(false);
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-75');
+        btnText.textContent = '나에게 맞는 동네 발견하기';
+      }
+    }
+
+    function renderRecommendationView(isLiveAi) {
+      const d = state.candidates[state.selectedIndex];
+      const ai = state.aiResponse || buildDeterministicFallback(d);
+      const cMeta = CLUSTER_META[d.type] || CLUSTER_META['균형형'];
+      const slotMeta = TIME_SLOT_META[state.timeSlot] || TIME_SLOT_META['오후'];
+      const lowestMeta = TIME_SLOT_META[d.lowestSlot] || TIME_SLOT_META['밤'];
+
+      // Top 3 Switcher Cards (Classic 3-Card UI)
+      const engineBadgeEl = document.getElementById('top3-engine-badge');
+      if (engineBadgeEl) {
+        engineBadgeEl.textContent = isLiveAi
+          ? 'Gemini 3.5 Flash-Lite 실시간 추론'
+          : '공공데이터 백분위·활동 비중 분석';
+      }
+
+      const switcherEl = document.getElementById('top3-switcher');
+      switcherEl.innerHTML = state.candidates
+        .slice(0, 3)
+        .map((cand, idx) => {
+          const active = idx === state.selectedIndex;
+          const mainSpot = cand.spots?.[0]?.name || cand.district;
+          return `
+            <button
+              type="button"
+              onclick="selectCandidateIndex(${idx})"
+              class="text-left rounded-2xl p-3.5 border transition-all flex flex-col justify-between ${
+                active
+                  ? 'bg-[#183022] text-white border-[#183022] shadow-xs'
+                  : 'bg-[#F8F9FA] text-gray-900 border-gray-200/80 hover:bg-gray-100/80'
+              }"
+            >
+              <div class="flex items-center justify-between gap-1 text-[11px] font-bold">
+                <span class="${active ? 'text-emerald-300' : 'text-gray-400'}">추천 ${idx + 1}순위</span>
+                <span class="${active ? 'text-emerald-200' : 'text-gray-500'}">${cand.type} · ${cand.activityShare}%</span>
+              </div>
+              <p class="text-base sm:text-lg font-extrabold tracking-tight mt-1 ${active ? 'text-white' : 'text-gray-900'}">
+                ${cand.district}
+              </p>
+              <p class="text-[11px] truncate mt-0.5 ${active ? 'text-gray-300' : 'text-gray-500'}">
+                지표 ${cand.density} · ${mainSpot}
+              </p>
+            </button>
+          `;
+        })
+        .join('');
+
+      // Hero Banner
+      const heroEl = document.getElementById('result-hero');
+      heroEl.className = `relative h-48 sm:h-56 bg-gradient-to-br ${cMeta.heroGradient} p-5 sm:p-7 flex flex-col justify-between text-white`;
+
+      const badgeEl = document.getElementById('ai-source-badge');
+      badgeEl.innerHTML = isLiveAi
+        ? `<i data-lucide="sparkles" class="w-3 h-3"></i><span>Gemini 3.5 Flash-Lite 실시간 분석</span>`
+        : `<i data-lucide="database" class="w-3 h-3"></i><span>공공데이터 백분위·활동 비중 분석</span>`;
+
+      document.getElementById('rec-cluster-en').textContent = cMeta.en;
+      document.getElementById('rec-district-name').textContent = d.district;
+      document.getElementById('rec-theme-title').textContent = ai.themeTitle || `${d.district} 맞춤 여가 코스`;
+
+      const tags = Array.isArray(ai.hashtags) ? ai.hashtags : [`#${d.type}`, `#${state.activity}`];
+      document.getElementById('rec-hashtags').innerHTML = tags
+        .map(
+          (t) =>
+            `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/15 text-white">${
+              t.startsWith('#') ? t : '#' + t
+            }</span>`
+        )
+        .join('');
+
+      // Summary 3 Cards
+      document.getElementById('rec-crowd-level').textContent = cMeta.crowdLabel;
+      document.getElementById('rec-density-sub').textContent = `면적당 지표 하위 ${d.percentile}% (${d.density})`;
+      document.getElementById('rec-best-time').textContent = ai.recommendedTimeWindow || slotMeta.range;
+      document.getElementById('rec-duration-sub').textContent = `희망 ${state.timeSlot} · ${state.duration}`;
+      document.getElementById('rec-youth-ratio').textContent = `${d.youthRatio}%`;
+      document.getElementById('rec-total-pop').textContent = `분기 집계 ${Math.round(d.totalPop / 10000).toLocaleString()}만`;
+
+      // Reason & Atmosphere Paragraphs
+      const reasonLines = String(ai.reason || '')
+        .split('\n')
+        .filter((line) => line.trim());
+      document.getElementById('rec-reason-box').innerHTML = reasonLines
+        .map((line) => {
+          const formatted = line
+            .replace('[추천 근거]', '<strong class="text-[#1B3B2B]">[추천 근거]</strong>')
+            .replace('[상권 전체 분위기]', '<strong class="text-[#1B3B2B]">[상권 전체 분위기]</strong>');
+          return `<p>${formatted}</p>`;
+        })
+        .join('');
+
+      // Section A: Sub-commercial Areas (3)
+      const subEl = document.getElementById('rec-subdistricts-list');
+      subEl.innerHTML = (d.spots || [])
+        .slice(0, 3)
+        .map(
+          (sp, idx) => `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#F8F9FA] border border-gray-200/70">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center text-[#1B3B2B] shrink-0">
+                <i data-lucide="map-pin" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs sm:text-sm font-bold text-gray-900 truncate">${sp.name}</p>
+                <p class="text-[11px] text-gray-500 truncate">${sp.dong} · ${sp.category} · 면적당 유동인구 지표 ${sp.density}</p>
+              </div>
+            </div>
+            <span class="text-xs font-extrabold text-gray-400 shrink-0">0${idx + 1}</span>
+          </div>
+        `
+        )
+        .join('');
+      // Section B: Famous Venues (3) — Use AI recommendations when live, fallback to static DB
+      document.getElementById('spot-activity-label').textContent = state.activity;
+      const venues =
+        isLiveAi && Array.isArray(ai.placeRecommendations) && ai.placeRecommendations.length > 0
+          ? ai.placeRecommendations
+          : getRealFamousPlacesForDistrict(d, state.activity);
+
+      const spotsEl = document.getElementById('rec-spots-list');
+      spotsEl.innerHTML = venues
+        .slice(0, 3)
+        .map((v, idx) => {
+          const vis = getSpotVisualTheme(state.activity, idx);
+          const mapQuery = encodeURIComponent(`${d.district} ${v.spotName}`);
+          return `
+            <div class="border border-gray-200/90 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row gap-3.5 bg-white hover:border-[#1B3B2B]/40 transition-colors">
+              <div class="sm:w-32 h-24 sm:h-auto rounded-xl bg-gradient-to-br ${vis.gradient} p-3 flex flex-col justify-between text-white shrink-0">
+                <span class="text-[9px] font-bold tracking-wider uppercase text-white/80">${vis.badge}</span>
+                <div class="flex items-center justify-between">
+                  <i data-lucide="${vis.icon}" class="w-5 h-5 text-white"></i>
+                  <span class="text-xs font-extrabold text-white/90">0${idx + 1}</span>
+                </div>
+              </div>
+              <div class="flex-1 min-w-0 flex flex-col justify-between space-y-2">
+                <div>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h5 class="text-sm sm:text-base font-extrabold text-gray-900">${v.spotName}</h5>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-gray-100 text-gray-600">${v.category || state.activity}</span>
+                  </div>
+                  <p class="text-[11px] text-[#1B3B2B] font-medium mt-0.5 flex items-center gap-1">
+                    <i data-lucide="navigation" class="w-3 h-3 shrink-0"></i>
+                    <span>${v.location || `서울특별시 ${d.district}`}</span>
+                  </p>
+                  <p class="text-xs text-gray-600 leading-relaxed mt-1.5">${v.description}</p>
+                </div>
+                <div class="flex justify-end pt-1">
+                  <a
+                    href="https://map.naver.com/p/search/${mapQuery}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#F3F7F4] hover:bg-[#1B3B2B] text-[#1B3B2B] hover:text-white transition-colors"
+                  >
+                    <span>네이버 지도 검색</span>
+                    <i data-lucide="external-link" class="w-3 h-3"></i>
+                  </a>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      // Public Data Analytics Card
+      document.getElementById('analysis-card-title').textContent = `${d.district} 데이터 분석 결과`;
+      document.getElementById('analysis-market-count').textContent = d.marketCount;
+      document.getElementById('analysis-percentile-text').textContent = `하위 ${d.percentile}%`;
+      document.getElementById('analysis-density-val').textContent = `면적당 유동인구 지표 ${d.density}`;
+      document.getElementById('analysis-cluster-text').textContent = d.type;
+      document.getElementById('analysis-lowest-slot').textContent = `낮은 시간대: ${lowestMeta.label}`;
+
+      // 5-Category Horizontal Bar Chart
+      const exact = d.exactRatios;
+      const barItems = [
+        { label: '카페·디저트', pct: exact.카페디저트 },
+        { label: '독서', pct: exact.독서 },
+        { label: '쇼핑', pct: exact.쇼핑 },
+        { label: '외식', pct: exact.외식 },
+        { label: '오락·여가', pct: exact.오락여가 },
+        { label: '뷰티', pct: exact.뷰티 }
+      ];
+
+      document.getElementById('analysis-industry-bars').innerHTML = barItems
+        .map((item) => {
+          const isSelectedAct = item.label === state.activity;
+          return `
+            <div class="flex items-center gap-3 text-xs">
+              <span class="w-20 shrink-0 ${isSelectedAct ? 'font-extrabold text-[#1B3B2B]' : 'font-medium text-gray-600'}">${item.label}</span>
+              <div class="flex-1 h-3.5 bg-gray-100 rounded-full overflow-hidden">
+                <div class="bar-fill h-full ${isSelectedAct ? 'bg-[#1B3B2B]' : 'bg-[#68A67D]'} rounded-full" style="width: ${Math.max(item.pct, 3)}%;"></div>
+              </div>
+              <span class="w-12 text-right shrink-0 ${isSelectedAct ? 'font-extrabold text-[#1B3B2B]' : 'font-semibold text-gray-700'}">${item.pct}%</span>
+            </div>
+          `;
+        })
+        .join('');
+
+      // Hourly Normalized Time Bar Chart
+      const hourlyValues = Object.values(d.hourlyTimePop);
+      const maxHourly = Math.max(...hourlyValues, 1);
+      const slotOrder = ['오전', '점심', '오후', '저녁', '밤'];
+
+      document.getElementById('analysis-time-bars').innerHTML = slotOrder
+        .map((slot) => {
+          const val = d.hourlyTimePop[slot];
+          const heightPct = Math.max(Math.round((val / maxHourly) * 100), 14);
+          const isChosen = slot === state.timeSlot;
+          const isLowest = slot === d.lowestSlot;
+          const meta = TIME_SLOT_META[slot];
+          return `
+            <div class="flex flex-col items-center text-center bg-[#F8F9FA] rounded-xl p-2 border ${
+              isChosen ? 'border-[#1B3B2B] bg-[#F3F7F4]' : 'border-gray-200/60'
+            }">
+              <span class="text-[11px] font-extrabold text-gray-800 mb-1">${Math.round(val / 10000)}만</span>
+              <div class="w-full h-16 flex items-end justify-center px-2">
+                <div class="w-full max-w-[26px] rounded-t-md transition-all ${
+                  isChosen ? 'bg-[#1B3B2B]' : isLowest ? 'bg-blue-400' : 'bg-[#68A67D]'
+                }" style="height: ${heightPct}%;"></div>
+              </div>
+              <span class="text-[11px] font-bold text-gray-800 mt-1.5">${slot}</span>
+              <span class="text-[9px] text-gray-400 leading-tight">${meta.range.replace('~', '-')}</span>
+            </div>
+          `;
+        })
+        .join('');
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 6. 25 DISTRICTS EXPLORER VIEW (Classic Detail Drawer + Clean Cards)
+    // =========================================================================
+    function renderExplorer() {
+      const filters = ['전체', '여유형', '균형형', '활기형'];
+      const filterEl = document.getElementById('explorer-filters');
+      filterEl.innerHTML = filters
+        .map((f) => {
+          const count =
+            f === '전체'
+              ? SEOUL_DISTRICT_DATA.length
+              : SEOUL_DISTRICT_DATA.filter((d) => d.type === f).length;
+          const active = state.explorerFilter === f;
+          return `
+            <button
+              type="button"
+              onclick="setExplorerFilter('${f}')"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                active
+                  ? 'bg-[#1B3B2B] text-white border-[#1B3B2B]'
+                  : 'bg-[#F5F7F5] text-gray-700 border-transparent hover:bg-gray-200/70'
+              }"
+            >
+              ${f} (${count})
+            </button>
+          `;
+        })
+        .join('');
+
+      let list = SEOUL_DISTRICT_DATA.map((d) => ({
+        ...d,
+        exactRatios: getIndustryRatios(d).exact
+      }));
+
+      if (state.explorerFilter !== '전체') {
+        list = list.filter((d) => d.type === state.explorerFilter);
+      }
+
+      const sortBy = document.getElementById('explorer-sort').value;
+      list.sort((a, b) => {
+        if (sortBy === 'percentile_asc') return a.percentile - b.percentile;
+        if (sortBy === 'percentile_desc') return b.percentile - a.percentile;
+        if (sortBy === 'density_asc') return a.density - b.density;
+        if (sortBy === 'totalPop_desc') return b.totalPop - a.totalPop;
+        if (sortBy === 'youth_desc') return b.youthRatio - a.youthRatio;
+        if (sortBy === 'act_카페디저트') return b.exactRatios.카페디저트 - a.exactRatios.카페디저트;
+        if (sortBy === 'act_독서') return b.exactRatios.독서 - a.exactRatios.독서;
+        if (sortBy === 'act_쇼핑') return b.exactRatios.쇼핑 - a.exactRatios.쇼핑;
+        if (sortBy === 'act_외식') return b.exactRatios.외식 - a.exactRatios.외식;
+        if (sortBy === 'act_오락여가') return b.exactRatios.오락여가 - a.exactRatios.오락여가;
+        if (sortBy === 'act_뷰티') return b.exactRatios.뷰티 - a.exactRatios.뷰티;
+        return a.percentile - b.percentile;
+      });
+
+      renderExplorerDetailPanel();
+
+      const gridEl = document.getElementById('explorer-grid');
+      gridEl.innerHTML = list
+        .map((d) => {
+          const meta = CLUSTER_META[d.type] || CLUSTER_META['균형형'];
+          const isSelected = state.selectedExplorerDistrict === d.district;
+          const repSpots = (d.spots || [])
+            .slice(0, 2)
+            .map((s) => s.name)
+            .join(', ');
+          return `
+            <div
+              onclick="selectExplorerDistrict('${d.district}')"
+              class="cursor-pointer bg-white rounded-3xl p-5 flex flex-col justify-between space-y-4 transition-all shadow-2xs ${
+                isSelected
+                  ? 'border-2 border-[#1B3B2B] ring-2 ring-[#1B3B2B]/10'
+                  : 'border border-gray-200/90 hover:border-[#1B3B2B]/50'
+              }"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base sm:text-lg font-extrabold text-gray-900">${d.district}</h3>
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${meta.pillBg}">
+                    ${d.type}
+                  </span>
+                </div>
+                <span class="text-xs font-semibold text-gray-400">지표 백분위 ${d.percentile}%</span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 bg-[#F8F9FA] rounded-2xl p-3 text-center">
+                <div>
+                  <p class="text-[11px] text-gray-400">면적당 지표</p>
+                  <p class="text-sm font-extrabold text-gray-900 mt-0.5">${d.density}</p>
+                </div>
+                <div>
+                  <p class="text-[11px] text-gray-400">분기 집계</p>
+                  <p class="text-sm font-extrabold text-gray-900 mt-0.5">${Math.round(d.totalPop / 10000).toLocaleString()}만</p>
+                </div>
+                <div>
+                  <p class="text-[11px] text-gray-400">2030 청년</p>
+                  <p class="text-sm font-extrabold text-[#1B3B2B] mt-0.5">${d.youthRatio}%</p>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 text-xs pt-0.5">
+                <p class="text-gray-500 truncate">대표: ${repSpots}</p>
+                <span class="font-bold text-gray-700 shrink-0 flex items-center gap-0.5">
+                  상세 <span class="text-gray-400">↗</span>
+                </span>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function selectExplorerDistrict(districtName) {
+      if (state.selectedExplorerDistrict === districtName) {
+        state.selectedExplorerDistrict = null;
+      } else {
+        state.selectedExplorerDistrict = districtName;
+        const panel = document.getElementById('explorer-detail-panel');
+        if (panel) {
+          panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+      renderExplorer();
+    }
+
+    function closeExplorerDetailPanel() {
+      state.selectedExplorerDistrict = null;
+      renderExplorer();
+    }
+
+    function renderExplorerDetailPanel() {
+      const panel = document.getElementById('explorer-detail-panel');
+      if (!panel) return;
+
+      if (!state.selectedExplorerDistrict) {
+        panel.classList.add('hidden');
+        return;
+      }
+
+      const d = SEOUL_DISTRICT_DATA.find((item) => item.district === state.selectedExplorerDistrict);
+      if (!d) {
+        panel.classList.add('hidden');
+        return;
+      }
+
+      const meta = CLUSTER_META[d.type] || CLUSTER_META['균형형'];
+      const r = getIndustryRatios(d).exact;
+      const totalTx = (d.salesTx.카페 + d.salesTx.외식 + d.salesTx.쇼핑 + d.salesTx.문화 + d.salesTx.뷰티) || 1;
+
+      const industryRows = [
+        { label: '카페·디저트', pct: r.카페디저트 },
+        { label: '독서', pct: r.독서 },
+        { label: '쇼핑', pct: r.쇼핑 },
+        { label: '외식', pct: r.외식 },
+        { label: '오락·여가', pct: r.오락여가 },
+        { label: '뷰티', pct: r.뷰티 }
+      ].sort((a, b) => b.pct - a.pct);
+
+      panel.classList.remove('hidden');
+      panel.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h3 class="text-lg sm:text-xl font-extrabold text-gray-900">${d.district} 상세 상권 데이터</h3>
+              <span class="text-xs font-bold px-3 py-0.5 rounded-full border ${meta.pillBg}">
+                ${meta.en.split(' (')[0]}
+              </span>
+            </div>
+            <p class="text-xs text-gray-500 mt-1">
+              상권 수 ${d.marketCount}개 · 분기 유동인구 집계 ${d.totalPop.toLocaleString()} · 면적당 지표 ${d.density} (백분위 ${d.percentile}%)
+            </p>
+          </div>
+          <div class="flex items-center gap-2 self-end sm:self-auto">
+            <button
+              type="button"
+              onclick="applyDistrictToPlanner('${d.district}')"
+              class="px-4 py-2 rounded-xl text-xs font-bold bg-[#1B3B2B] hover:bg-[#142D20] text-white transition-colors"
+            >
+              이 자치구로 AI 코스 짜기
+            </button>
+            <button
+              type="button"
+              onclick="closeExplorerDetailPanel()"
+              class="w-8 h-8 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs font-bold flex items-center justify-center"
+              aria-label="상세 패널 닫기"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 pt-3 border-t border-gray-100">
+          <!-- 6-Activity Consumption Share -->
+          <div class="space-y-3">
+            <h4 class="text-xs sm:text-sm font-extrabold text-gray-900">업종별 소비 건수 비중 (6개 활동 기준)</h4>
+            <div class="space-y-2.5">
+              ${industryRows
+                .map((row) => {
+                  const estCount = Math.round((totalTx * row.pct) / 100).toLocaleString();
+                  return `
+                    <div class="flex items-center justify-between text-xs sm:text-[13px]">
+                      <span class="text-gray-700 font-medium">${row.label}</span>
+                      <span class="font-extrabold text-gray-900">${row.pct}% <span class="font-semibold text-gray-500">(${estCount}건)</span></span>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+
+          <!-- Right: Sub-Commercial Areas -->
+          <div class="space-y-3">
+            <h4 class="text-xs sm:text-sm font-extrabold text-gray-900">주요 세부 상권 목록</h4>
+            <div class="space-y-2">
+              ${(d.spots || [])
+                .map(
+                  (sp) => `
+                  <div class="flex items-center justify-between gap-3 bg-[#F8F9FA] rounded-xl px-3.5 py-2.5">
+                    <p class="text-xs sm:text-[13px] font-bold text-gray-900 truncate">
+                      ${sp.name} <span class="font-normal text-gray-400">(${sp.dong} · ${sp.category})</span>
+                    </p>
+                    <span class="text-xs sm:text-[13px] font-extrabold text-gray-800 shrink-0">지표 ${sp.density}</span>
+                  </div>
+                `
+                )
+                .join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function setExplorerFilter(f) {
+      state.explorerFilter = f;
+      renderExplorer();
+    }
+
+    function applyDistrictToPlanner(districtName) {
+      const target = SEOUL_DISTRICT_DATA.find((d) => d.district === districtName);
+      if (!target) return;
+
+      state.battery = target.percentile;
+      document.getElementById('battery-slider').value = target.percentile;
+      handleBatteryChange(target.percentile);
+
+      const ranked = scoreDistricts(state.battery, state.activity, state.timeSlot);
+      const foundIdx = ranked.findIndex((c) => c.district === districtName);
+      if (foundIdx > 0) {
+        const [picked] = ranked.splice(foundIdx, 1);
+        ranked.unshift(picked);
+      }
+      state.candidates = ranked;
+      state.selectedIndex = 0;
+      state.aiResponse = buildDeterministicFallback(ranked[0]);
+
+      switchMainTab('planner');
+      renderRecommendationView(false);
+    }
+
+    // =========================================================================
+    // 7. TAB NAVIGATION & API MODAL CONTROLS
+    // =========================================================================
+    function switchMainTab(tabName) {
+      const tabs = ['planner', 'explorer', 'architecture'];
+      tabs.forEach((t) => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tabName) {
+          view.classList.remove('hidden');
+          btn.className = 'px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-gray-900 shadow-2xs';
+        } else {
+          view.classList.add('hidden');
+          btn.className = 'px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-gray-600 hover:text-gray-900';
+        }
+      });
+
+      if (tabName === 'explorer') renderExplorer();
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function toggleReasoningDrawer() {
+      const drawer = document.getElementById('reasoning-drawer');
+      drawer.classList.toggle('hidden');
+    }
+
+    function openApiModal() {
+      document.getElementById('api-key-input').value = getActiveGeminiApiKey();
+      document.getElementById('api-test-feedback').classList.add('hidden');
+      document.getElementById('api-modal').classList.remove('hidden');
+    }
+
+    function closeApiModal() {
+      document.getElementById('api-modal').classList.add('hidden');
+    }
+
+    function updateApiStatusBadge() {
+      const chip = document.getElementById('api-key-chip');
+      if (chip) chip.textContent = '/api/gemini (보안)';
+      document.getElementById('api-status-text').textContent =
+        'Vercel 서버 프록시 연동 준비됨';
+    }
+
+    async function quickHeaderConnectionTest() {
+      const labelEl = document.getElementById('header-test-label');
+      const statusEl = document.getElementById('api-status-text');
+      const prevLabel = labelEl ? labelEl.textContent : 'API 연결 테스트';
+
+      if (labelEl) labelEl.textContent = '테스트 중...';
+      statusEl.textContent = '서버 프록시 연결 확인 중...';
+
+      try {
+        const res = await fetch(GEMINI_PROXY_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: '연결 확인. "정상 연결됨"이라고만 답해주세요.' }] }]
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        statusEl.textContent = 'Gemini 3.5 Flash-Lite 보안 프록시 연결됨';
+      } catch (e) {
+        statusEl.textContent = `연결 확인 필요 (${e.message})`;
+      } finally {
+        if (labelEl) labelEl.textContent = prevLabel;
+      }
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      updateApiStatusBadge();
+      initFormControls();
+      handleBatteryChange(state.battery);
+      runRecommendation(false);
+      if (window.lucide) window.lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
